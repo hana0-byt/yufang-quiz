@@ -1,67 +1,512 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0e7c74">
-  <meta name="description" content="预防医学选择题刷题网站：397 道题，按教材章节整理，支持章节练习、随机练习、错题本和模拟考试。">
-  <title>预防医学刷题</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css">
+  <meta name="theme-color" content="#1b1e25">
+  <meta name="description" content="学习站：病理解剖学、预防医学等课程复习入口。点开就能学，每个人的进度独立保存在自己的浏览器里。">
+  <meta property="og:title" content="学习站 · 一起学习">
+  <meta property="og:description" content="独乐乐不如众乐乐。病理解剖学、预防医学的复习入口，点一格就能开始学。">
+  <meta property="og:type" content="website">
+  <title>学习站 · 一起学习</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b1e25'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='bold' fill='%23f2e9d8'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f4f0e9;
+      --surface: #fffdf9;
+      --surface-2: #f7f2e9;
+      --ink: #1d2026;
+      --muted: #6c685f;
+      --line: #e3dccf;
+      --chip: #eae3d6;
+      --shadow: 0 1px 2px rgba(40, 30, 20, .05), 0 26px 50px -32px rgba(40, 30, 20, .42);
+      --hero-text: #f2eadc;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101114;
+        --surface: #1a1c20;
+        --surface-2: #202227;
+        --ink: #f1ece2;
+        --muted: #a49e92;
+        --line: #2c2f35;
+        --chip: #272a30;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 26px 50px -30px rgba(0, 0, 0, .8);
+        color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(900px 480px at 92% -10%, rgba(178, 77, 96, .09), transparent 62%),
+        radial-gradient(800px 500px at -8% 22%, rgba(20, 140, 128, .07), transparent 58%);
+      background-attachment: fixed;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+    h1, h2, h3, p { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
+    svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    ::selection { background: rgba(139, 47, 63, .18); }
+    :focus-visible { outline: 2px solid #8b2f3f; outline-offset: 3px; border-radius: 8px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2.4px; text-transform: uppercase; }
+
+    /* 顶栏 */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+      background: var(--ink); color: var(--bg); font-family: Georgia, "Songti SC", "SimSun", serif; font-size: 20px;
+      box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .7);
+    }
+    .brand-text { font-size: 18px; line-height: 1.15; font-family: Georgia, "Songti SC", "SimSun", serif; }
+    .brand-text small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 2.2px; font-family: -apple-system, "Microsoft YaHei", sans-serif; }
+    .top-links { display: flex; align-items: center; gap: 20px; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .top-links a { transition: color .15s; }
+    .top-links a:hover { color: var(--ink); }
+
+    /* Hero */
+    .hero {
+      position: relative; overflow: hidden; margin-top: 22px; border-radius: 30px;
+      padding: 46px 44px 38px; color: var(--hero-text);
+      background: linear-gradient(135deg, #171a20 0%, #222631 56%, #29202a 100%);
+      box-shadow: 0 26px 56px -34px rgba(15, 16, 20, .95);
+    }
+    .hero-inner { position: relative; z-index: 1; max-width: 720px; }
+    .orb { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; }
+    .orb-a { width: 360px; height: 360px; right: -100px; top: -140px; background: radial-gradient(circle at 35% 35%, #e06a80, #8b2f3f 58%, transparent 72%); opacity: .62; }
+    .orb-b { width: 240px; height: 240px; right: 190px; bottom: -140px; background: radial-gradient(circle at 40% 40%, #5fd3c2, #0e7c74 60%, transparent 74%); opacity: .38; }
+    .orb-c { width: 210px; height: 210px; right: 30px; bottom: -76px; background: radial-gradient(circle at 40% 40%, #b2a2ee, #5b4b8a 60%, transparent 74%); opacity: .34; }
+    .hero .eyebrow { color: #e9b7a6; }
+    .hero h1 {
+      margin-top: 12px; font-size: 50px; line-height: 1.22; letter-spacing: .5px;
+      font-family: Georgia, "Songti SC", "SimSun", serif; font-weight: 700;
+      color: #f7f0e3;
+    }
+    .hero p { margin-top: 15px; font-size: 15px; line-height: 1.95; color: rgba(243, 236, 225, .82); max-width: 640px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+    .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .hero-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: rgba(247, 240, 227, .86); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .13); }
+    .hero-chip b { color: #fff7e9; font-size: 14px; }
+
+    /* 按钮 */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 999px; padding: 11px 21px; font-size: 14px; font-weight: 700; border: 1px solid transparent; transition: background .15s, border-color .15s, color .15s, transform .15s; line-height: 1.35; }
+    .btn svg { width: 18px; height: 18px; flex: none; }
+    .btn:active { transform: translateY(1px); }
+    .btn-light { background: #f2e9d8; color: #1d2026; }
+    .btn-light:hover { background: #fff8e9; }
+    .btn-ghost-light { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .25); color: #f2eadc; }
+    .btn-ghost-light:hover { background: rgba(255, 255, 255, .13); border-color: rgba(255, 255, 255, .42); }
+    .btn-dark { background: var(--ink); color: var(--bg); }
+    .btn-dark:hover { opacity: .86; }
+
+    /* 课程格子 */
+    .subjects { padding-top: 40px; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .section-head .eyebrow { color: var(--muted); }
+    .section-head h2 { margin-top: 5px; font-size: 29px; font-family: Georgia, "Songti SC", "SimSun", serif; letter-spacing: .3px; }
+    .section-head p { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.7; }
+    .section-head p b { color: var(--ink); }
+    .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .subject {
+      position: relative; display: flex; flex-direction: column; min-height: 330px; overflow: hidden;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 23px 24px 20px;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .subject::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--accent); }
+    a.subject:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: var(--shadow); }
+    .subject.patho { --accent: #8b2f3f; --accent-soft: #f5e2e4; --mark-ink: #fff; }
+    .subject.yufang { --accent: #0e7c74; --accent-soft: #dff1ed; --mark-ink: #fff; }
+    .subject.jineng { --accent: #5b4b8a; --accent-soft: #ece8f6; --mark-ink: #fff; }
+    .sub-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
+    .sub-mark {
+      width: 58px; height: 58px; flex: none; border-radius: 17px; display: grid; place-items: center;
+      background: var(--accent); color: var(--mark-ink);
+      font-family: Georgia, "Songti SC", "SimSun", serif; font-size: 30px; font-weight: 700; line-height: 1;
+      box-shadow: 0 12px 24px -15px var(--accent);
+    }
+    .sub-status { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+    .sub-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 2px; color: var(--accent); }
+    .subject h2 { margin: 4px 0 8px; font-size: 28px; line-height: 1.3; font-family: Georgia, "Songti SC", "SimSun", serif; }
+    .sub-desc { font-size: 13.5px; line-height: 1.85; color: var(--muted); flex: 1; }
+    .sub-progress { margin-top: 18px; }
+    .sub-bar { height: 6px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+    .sub-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .4s ease; opacity: .85; }
+    .sub-progress-text { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 7px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .sub-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    .enter { color: var(--accent); font-weight: 800; white-space: nowrap; }
+    .subject.soon { border-style: dashed; background: color-mix(in srgb, var(--surface-2) 62%, var(--surface)); }
+    .subject.soon:hover { transform: none; border-color: var(--line); box-shadow: none; }
+    .subject.soon::before { opacity: .5; }
+    .subject.soon .sub-status { background: var(--chip); color: var(--muted); }
+    .subject.soon h2, .subject.soon .sub-desc { opacity: .85; }
+    .soon-label { color: var(--muted); }
+
+    /* 怎么用 */
+    .how { margin-top: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; padding: 28px 28px 24px; box-shadow: var(--shadow); }
+    .how-head .eyebrow { color: var(--muted); }
+    .how-head h2 { margin-top: 4px; font-size: 27px; font-family: Georgia, "Songti SC", "SimSun", serif; }
+    .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 20px; }
+    .how-item b { font-family: Georgia, "Songti SC", serif; font-size: 13px; color: var(--muted); letter-spacing: 1px; }
+    .how-item h3 { margin: 4px 0 5px; font-size: 16px; }
+    .how-item p { font-size: 13px; line-height: 1.85; color: var(--muted); }
+    .share-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      margin-top: 22px; padding: 16px 18px; border-radius: 18px;
+      background: var(--surface-2); border: 1px dashed var(--line);
+    }
+    .share-bar b { display: block; font-size: 14px; }
+    .share-bar span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+    .fine-print { margin-top: 13px; font-size: 12px; line-height: 1.8; color: var(--muted); }
+
+    /* 页脚与提示 */
+    .foot { display: flex; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; padding-top: 24px; padding-bottom: 38px; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
+    .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 999px; z-index: 50; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* 深色适配 */
+    @media (prefers-color-scheme: dark) {
+      .subject.patho { --accent: #e78b99; --accent-soft: #3a2025; --mark-ink: #241014; }
+      .subject.yufang { --accent: #58c8b8; --accent-soft: #12332d; --mark-ink: #07201c; }
+      .subject.jineng { --accent: #b3a2ee; --accent-soft: #2a2444; --mark-ink: #171229; }
+      :focus-visible { outline-color: #e78b99; }
+    }
+    @media (prefers-color-scheme: light) {
+      :focus-visible { outline-color: #8b2f3f; }
+    }
+
+    @media (max-width: 860px) {
+      .wrap { padding: 0 16px; }
+      .topbar-inner { padding: 9px 16px; }
+      .top-links { gap: 14px; font-size: 12px; }
+      .hero { margin-top: 14px; padding: 32px 26px 28px; border-radius: 24px; }
+      .hero h1 { font-size: 40px; }
+      .how { padding: 22px 20px 20px; border-radius: 22px; }
+      .how-grid { grid-template-columns: 1fr; gap: 14px; }
+      .subject-grid { grid-template-columns: 1fr 1fr; }
+      .subject { min-height: 300px; }
+    }
+    @media (max-width: 640px) {
+      .top-links { display: none; }
+      .hero { padding: 27px 20px 24px; }
+      .hero h1 { font-size: 34px; }
+      .hero p { font-size: 13.5px; line-height: 1.85; }
+      .hero-actions .btn { flex: 1 1 auto; }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 6px; }
+      .section-head p { text-align: left; }
+      .section-head h2 { font-size: 25px; }
+      .subject-grid { grid-template-columns: 1fr; gap: 12px; }
+      .subject { min-height: 0; padding: 20px 19px 17px; border-radius: 20px; }
+      .subject h2 { font-size: 25px; }
+      .sub-desc { font-size: 13px; }
+      .share-bar { align-items: flex-start; flex-direction: column; }
+      .share-bar .btn { width: 100%; }
+      .foot { flex-direction: column; gap: 6px; }
+    }
+    @media (max-width: 380px) {
+      .hero h1 { font-size: 30px; }
+      .hero-chips { gap: 6px; }
+      .hero-chip { font-size: 11px; padding: 5px 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#/home" aria-label="返回首页">
-        <span class="brand-mark" aria-hidden="true">医</span>
-        <span class="brand-text">预防医学<small>刷题</small></span>
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="学习站首页">
+        <span class="brand-mark" aria-hidden="true">学</span>
+        <span class="brand-text">学习站<small>STUDY HUB</small></span>
       </a>
-      <nav class="nav" aria-label="主导航">
-        <a href="#/home" data-nav="home">首页</a>
-        <a href="#/wrong" data-nav="wrong">错题本</a>
-        <a href="#/exam" data-nav="exam">模拟考试</a>
-        <a href="#/stats" data-nav="stats">统计</a>
-        <a href="#/settings" data-nav="settings">设置</a>
+      <nav class="top-links" aria-label="页内导航">
+        <a href="#subjects">课程格子</a>
+        <a href="#how">怎么用</a>
       </nav>
-      <a class="icon-btn" href="#/search" data-nav="search" aria-label="搜索题目" title="搜索题目">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-      </a>
     </div>
   </header>
 
-  <main id="app" class="app" tabindex="-1"></main>
+  <main id="top">
+    <div class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
+        <span class="orb orb-a" aria-hidden="true"></span>
+        <span class="orb orb-b" aria-hidden="true"></span>
+        <span class="orb orb-c" aria-hidden="true"></span>
+        <div class="hero-inner">
+          <div class="eyebrow">STUDY HUB · 独乐乐不如众乐乐</div>
+          <h1 id="hero-title">选一门，开始学。</h1>
+          <p>一个人学会，不如一群人都会。把这一页发给同学——每个人打开后，做题记录、错题本和背诵进度都只存在自己的浏览器里，互不影响。</p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-light" data-share>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.5M8.4 13.2l7.2 4.5"/></svg>
+              分享本页
+            </button>
+            <a class="btn btn-ghost-light" href="#subjects">看看课程格子</a>
+          </div>
+          <div class="hero-chips">
+            <span class="hero-chip"><b id="open-count">2</b> 门已开放</span>
+            <span class="hero-chip"><b id="soon-count">1</b> 门准备中</span>
+            <span class="hero-chip">不用注册 · 进度存本机</span>
+          </div>
+        </div>
+      </section>
 
-  <nav class="tabbar" aria-label="底部导航">
-    <a href="#/home" data-nav="home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
-      <span>首页</span>
-    </a>
-    <a href="#/wrong" data-nav="wrong">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4-7 4V6a1.5 1.5 0 0 1 1.5-1.5Z"/></svg>
-      <span>错题本</span>
-    </a>
-    <a href="#/exam" data-nav="exam">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-      <span>考试</span>
-    </a>
-    <a href="#/stats" data-nav="stats">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
-      <span>统计</span>
-    </a>
-    <a href="#/settings" data-nav="settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/></svg>
-      <span>设置</span>
-    </a>
-  </nav>
+      <section class="subjects" id="subjects" aria-labelledby="subjects-title">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">COURSES</div>
+            <h2 id="subjects-title">课程格子</h2>
+          </div>
+          <p><b id="subject-count">3</b> 格 · 点击进入 · 进度自动记在自己的浏览器里</p>
+        </div>
 
-  <div id="update-bar" class="update-bar" hidden></div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <div id="modal-root"></div>
-  <noscript><p class="noscript">这个页面需要启用 JavaScript 才能刷题。</p></noscript>
+        <div class="subject-grid">
+          <a class="subject patho" href="./pathology/" aria-label="进入病理解剖学复习站">
+            <div class="sub-top">
+              <div class="sub-mark" aria-hidden="true">病</div>
+              <span class="sub-status">已开放</span>
+            </div>
+            <div class="sub-kicker">PATHOLOGY</div>
+            <h2>病理解剖学</h2>
+            <p class="sub-desc">12 章 PPT 精讲、21 组对比速记、48 张主动回忆卡、139 道自编自测题。错题本连对 2 次自动移出。</p>
+            <div class="sub-progress">
+              <div class="sub-bar"><i id="patho-bar"></i></div>
+              <div class="sub-progress-text">
+                <span id="patho-done">已做 0 / 139 题</span>
+                <span id="patho-extra">已看 0 / 12 章 · 记住 0 / 48 张</span>
+              </div>
+            </div>
+            <div class="sub-foot"><span>章节 · 对比 · 回忆 · 报告</span><span class="enter">进入学习 →</span></div>
+          </a>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+          <a class="subject yufang" href="./yufang/" aria-label="进入预防医学刷题站">
+            <div class="sub-top">
+              <div class="sub-mark" aria-hidden="true">预</div>
+              <span class="sub-status">已开放</span>
+            </div>
+            <div class="sub-kicker">PREVENTIVE MEDICINE</div>
+            <h2>预防医学</h2>
+            <p class="sub-desc">19 章、397 道习题。章节练习、随机刷题、背题、错题本、模拟考试和学习报告都在。</p>
+            <div class="sub-progress">
+              <div class="sub-bar"><i id="yufang-bar"></i></div>
+              <div class="sub-progress-text">
+                <span id="yufang-done">已做 0 / 397 题</span>
+                <span id="yufang-extra">错题本 0 题</span>
+              </div>
+            </div>
+            <div class="sub-foot"><span>刷题 · 模拟考 · 报告</span><span class="enter">进入刷题 →</span></div>
+          </a>
+
+          <article class="subject jineng soon" aria-label="机能实验学，暂未开放">
+            <div class="sub-top">
+              <div class="sub-mark" aria-hidden="true">机</div>
+              <span class="sub-status">准备中</span>
+            </div>
+            <div class="sub-kicker">FUNCTIONAL EXPERIMENT</div>
+            <h2>机能实验学</h2>
+            <p class="sub-desc">这一格先留着。等复习资料准备好了，就把这门课也装进来。</p>
+            <div class="sub-progress">
+              <div class="sub-bar"><i></i></div>
+              <div class="sub-progress-text"><span>还没有内容</span><span>待开放</span></div>
+            </div>
+            <div class="sub-foot"><span>以后还可以加更多课</span><span class="enter soon-label">敬请期待</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="how" id="how" aria-labelledby="how-title">
+        <div class="how-head">
+          <div class="eyebrow">HOW IT WORKS</div>
+          <h2 id="how-title">每个人，学自己的。</h2>
+        </div>
+        <div class="how-grid">
+          <div class="how-item">
+            <b>01</b>
+            <h3>打开就学</h3>
+            <p>不用注册、不用登录。点开一门课，直接开始。</p>
+          </div>
+          <div class="how-item">
+            <b>02</b>
+            <h3>进度只存本机</h3>
+            <p>做题记录、错题本、背诵进度都存在你自己的浏览器里，别人看不到。</p>
+          </div>
+          <div class="how-item">
+            <b>03</b>
+            <h3>共享的是链接</h3>
+            <p>把这一页发给同学，大家各自打开、各自记录，互不影响。</p>
+          </div>
+        </div>
+        <div class="share-bar">
+          <div>
+            <b>把这个站发给同学</b>
+            <span>复制链接，粘贴到微信 / QQ 就行。</span>
+          </div>
+          <button type="button" class="btn btn-dark" data-share>复制本页链接</button>
+        </div>
+        <p class="fine-print">换手机、换浏览器或清理浏览器数据前，记得在课程页面里导出记录。两门课在同一台设备上的进度互相独立。</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap foot">
+    <span>学习站 · 一起学习 · v1.0</span>
+    <span>课程内容来自各自的复习资料；自编题不是老师题库，考试以本班教材和老师课件为准。</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var PATHO_KEY = 'patho-review-v1';
+      var YUFANG_KEY = 'yufang-quiz-v2';
+      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_CARDS = 48, YUFANG_TOTAL = 397;
+
+      function read(key) {
+        try {
+          var raw = localStorage.getItem(key);
+          if (!raw) return null;
+          var data = JSON.parse(raw);
+          return data && typeof data === 'object' ? data : null;
+        } catch (e) { return null; }
+      }
+      function setText(id, text) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = text;
+      }
+      function setBar(id, percent) {
+        var el = document.getElementById(id);
+        if (el) el.style.width = Math.max(0, Math.min(100, percent)) + '%';
+      }
+      function percent(n, total) {
+        return total ? Math.round(n / total * 100) : 0;
+      }
+      function countKeys(obj) {
+        return obj && typeof obj === 'object' ? Object.keys(obj).length : 0;
+      }
+      function countKnown(obj) {
+        if (!obj || typeof obj !== 'object') return 0;
+        var n = 0;
+        Object.keys(obj).forEach(function (k) { if (obj[k] && obj[k].known) n++; });
+        return n;
+      }
+      function countWrong(obj) {
+        if (!obj || typeof obj !== 'object') return 0;
+        var n = 0;
+        Object.keys(obj).forEach(function (k) { if (obj[k] && obj[k].inWrong) n++; });
+        return n;
+      }
+
+      function paint() {
+        var p = read(PATHO_KEY) || {};
+        var pDone = countKeys(p.records);
+        var pChapters = countKeys(p.visited);
+        var pCards = countKnown(p.cards);
+        setText('patho-done', '已做 ' + Math.min(pDone, PATHO_TOTAL) + ' / ' + PATHO_TOTAL + ' 题');
+        setText('patho-extra', '已看 ' + Math.min(pChapters, PATHO_CHAPTERS) + ' / ' + PATHO_CHAPTERS + ' 章 · 记住 ' + Math.min(pCards, PATHO_CARDS) + ' / ' + PATHO_CARDS + ' 张');
+        setBar('patho-bar', percent(pDone, PATHO_TOTAL));
+
+        var y = read(YUFANG_KEY) || {};
+        var yDone = countKeys(y.records);
+        var yWrong = countWrong(y.records);
+        setText('yufang-done', '已做 ' + Math.min(yDone, YUFANG_TOTAL) + ' / ' + YUFANG_TOTAL + ' 题');
+        setText('yufang-extra', '错题本 ' + yWrong + ' 题');
+        setBar('yufang-bar', percent(yDone, YUFANG_TOTAL));
+
+        var open = document.querySelectorAll('.subject:not(.soon)').length;
+        var soon = document.querySelectorAll('.subject.soon').length;
+        setText('open-count', String(open));
+        setText('soon-count', String(soon));
+        setText('subject-count', String(open + soon));
+      }
+
+      var toastTimer = null;
+      function toast(msg) {
+        var el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+      }
+
+      function copyFallback(text) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      }
+
+      function share() {
+        var url = location.href.split('#')[0];
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(url).then(function () {
+            toast('链接已复制，发给同学吧');
+          }).catch(function () {
+            toast(copyFallback(url) ? '链接已复制，发给同学吧' : '复制没成功，请手动复制地址栏链接');
+          });
+        } else {
+          toast(copyFallback(url) ? '链接已复制，发给同学吧' : '复制没成功，请手动复制地址栏链接');
+        }
+      }
+
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest ? e.target.closest('[data-share]') : null;
+        if (!el) return;
+        e.preventDefault();
+        share();
+      });
+
+      // 本地直接双击打开时，浏览器不会自动把目录跳到 index.html，这里补上
+      if (location.protocol === 'file:') {
+        Array.prototype.forEach.call(document.querySelectorAll('a.subject[href$="/"]'), function (a) {
+          a.setAttribute('href', a.getAttribute('href') + 'index.html');
+        });
+      }
+
+      // 旧预防医学站升级为总站后，清掉浏览器里可能还留着的旧根级 Service Worker
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          var rootScope = new URL('./', location.href).href;
+          Array.prototype.forEach.call(regs, function (reg) {
+            if (reg.scope === rootScope) reg.unregister();
+          });
+        }).catch(function () {});
+      }
+
+      paint();
+      window.addEventListener('focus', paint);
+      window.addEventListener('pageshow', paint);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) paint(); });
+    })();
+  </script>
 </body>
 </html>

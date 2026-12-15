@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e7c74">
+  <meta name="description" content="预防医学选择题刷题网站：397 道题，按教材章节整理，支持章节练习、随机练习、错题本和模拟考试。">
+  <title>预防医学刷题</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/home" aria-label="返回首页">
+        <span class="brand-mark" aria-hidden="true">医</span>
+        <span class="brand-text">预防医学<small>刷题</small></span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="#/home" data-nav="home">首页</a>
+        <a href="#/wrong" data-nav="wrong">错题本</a>
+        <a href="#/exam" data-nav="exam">模拟考试</a>
+        <a href="#/stats" data-nav="stats">统计</a>
+        <a href="#/settings" data-nav="settings">设置</a>
+      </nav>
+      <a class="icon-btn" href="#/search" data-nav="search" aria-label="搜索题目" title="搜索题目">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="app" class="app" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="底部导航">
+    <a href="#/home" data-nav="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
+      <span>首页</span>
+    </a>
+    <a href="#/wrong" data-nav="wrong">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4-7 4V6a1.5 1.5 0 0 1 1.5-1.5Z"/></svg>
+      <span>错题本</span>
+    </a>
+    <a href="#/exam" data-nav="exam">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+      <span>考试</span>
+    </a>
+    <a href="#/stats" data-nav="stats">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+      <span>统计</span>
+    </a>
+    <a href="#/settings" data-nav="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/></svg>
+      <span>设置</span>
+    </a>
+  </nav>
+
+  <div id="update-bar" class="update-bar" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <noscript><p class="noscript">这个页面需要启用 JavaScript 才能刷题。</p></noscript>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
