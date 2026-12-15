@@ -137,6 +137,7 @@
           startedAt: +raw.session.startedAt || Date.now()
         };
         if (raw.session.chapter) ss.chapter = String(raw.session.chapter);
+        if (raw.session.study) ss.study = true;
         if (raw.session.counted && typeof raw.session.counted === 'object') {
           Object.keys(raw.session.counted).forEach(function (oldId) {
             var id = mapId(oldId);
@@ -241,7 +242,10 @@
       var lg = raw.lastGroup;
       var gids = lg.ids.map(mapId).filter(Boolean);
       if (gids.length) {
-        s.lastGroup = { ids: gids, title: String(lg.title || '本组'), kind: lg.kind || '', filter: 'all', chapter: lg.chapter || null };
+        s.lastGroup = {
+          ids: gids, title: String(lg.title || '本组'), kind: lg.kind || '',
+          filter: 'all', chapter: lg.chapter || null, study: !!lg.study
+        };
       }
     }
 
@@ -455,7 +459,7 @@
 
   function persistSession() {
     var s = state.session;
-    if (s) {
+    if (s && !s.study) {
       if (s.kind === 'random') state.random.all = { ids: s.ids.slice(), idx: s.idx };
       else if (s.kind === 'unseen') state.unseen.all = { ids: s.ids.slice(), idx: s.idx };
       else if (s.kind === 'chapter' && s.chapter) {
@@ -474,6 +478,7 @@
       idx: clamp(opts.idx || 0, 0, ids.length - 1),
       title: title || '继续刷题',
       kind: opts.kind || '',
+      study: !!opts.study,
       filter: 'all',
       counted: {},
       startedAt: Date.now()
@@ -525,6 +530,21 @@
     if (!window.confirm('会从第 1 题重新开始「' + name + '」。已做记录和错题本不会清掉，只重置本章的断点位置。')) return;
     startChapterByName(name, 0);
   }
+  function startStudyChapterByName(name) {
+    var ch = null;
+    CHAPTERS.forEach(function (c) { if (c.name === name) ch = c; });
+    if (!ch) return;
+    var ids = DATA.filter(function (q) { return q.ci === ch.i; }).map(function (q) { return q.id; });
+    startSession(ids, name, { kind: 'chapter', chapter: name, idx: 0, study: true });
+  }
+  function setStudyMode(on) {
+    var s = state.session;
+    if (!s || !!s.study === !!on) return;
+    s.study = !!on;
+    persistSession();
+    render();
+    toast(on ? '已切到背题：直接看答案，不记入做题记录' : '已切到刷题：点选项开始作答');
+  }
   function startSingle(id) {
     var q = byId.get(id);
     if (!q) return;
@@ -549,6 +569,7 @@
   function tapOption(letter) {
     var s = state.session;
     if (!s) return;
+    if (s.study) return;
     var q = byId.get(s.ids[s.idx]);
     if (!q || !q.options[letter]) return;
     cancelAutoNext();
@@ -614,13 +635,13 @@
     if (!s) return;
     cancelAutoNext();
     persistSession();
-    if (s.kind === 'unseen') {
+    if (!s.study && s.kind === 'unseen') {
       var allDone = s.ids.every(function (id) { return !!record(id); });
       if (allDone) delete state.unseen.all;
     }
     state.lastGroup = {
       ids: s.ids.slice(), title: s.title, kind: s.kind,
-      filter: 'all', chapter: s.chapter || null
+      filter: 'all', chapter: s.chapter || null, study: !!s.study
     };
     state.session = null;
     save();
@@ -1034,7 +1055,7 @@
     if (sess && sess.ids && sess.ids.length) {
       resume = '<button type="button" class="todo-bar" data-act="resume">' +
         '<span class="tb-icon">' + icon('play') + '</span>' +
-        '<span class="tb-main"><b>继续上次：' + esc(sess.title) + '</b>' +
+        '<span class="tb-main"><b>继续上次：' + esc(sess.title) + (sess.study ? ' · 背题' : '') + '</b>' +
           '<span>第 ' + (sess.idx + 1) + ' / ' + sess.ids.length + ' 题，点这里接着刷</span></span>' +
         '<span class="chev">' + icon('right') + '</span>' +
       '</button>';
@@ -1087,9 +1108,12 @@
           '</span>' +
           '<span class="ch-chev">' + icon('right') + '</span>' +
         '</button>' +
-        (savedIdx != null
-          ? '<button type="button" class="chap-restart" data-act="chapter-restart" data-name="' + esc(ch.name) + '">重新开始本章</button>'
-          : '') +
+        '<div class="chapter-actions">' +
+          '<button type="button" class="chap-study" data-act="study-chapter" data-name="' + esc(ch.name) + '" title="直接看答案和解析，背完可以一键开始刷这一组">背题这一章</button>' +
+          (savedIdx != null
+            ? '<button type="button" class="chap-restart" data-act="chapter-restart" data-name="' + esc(ch.name) + '">重新开始本章</button>'
+            : '') +
+        '</div>' +
       '</div>';
     }).join('');
 
@@ -1122,22 +1146,27 @@
     if (!q) return '';
     var r = record(q.id);
     var graded = !!r;
+    var study = !!s.study;
+    var showAnswer = graded || study;
     var sel = r ? r.sel : '';
     var star = state.stars.indexOf(q.id) >= 0;
     var letters = Object.keys(q.options).sort();
     var opts = letters.map(function (k) {
       var cls = 'opt';
-      if (graded) {
+      if (showAnswer) {
         if (k === q.answer) cls += ' correct';
-        else if (sel === k) cls += ' wrong';
-        if (sel === k) cls += ' picked';
+        else if (!study && sel === k) cls += ' wrong';
+        if (!study && sel === k) cls += ' picked';
       }
-      return '<button type="button" class="' + cls + '" data-act="opt" data-k="' + k + '">' +
+      return '<button type="button" class="' + cls + '" data-act="opt" data-k="' + k + '"' + (study ? ' disabled' : '') + '>' +
         '<span class="opt-key">' + k + '</span><span class="opt-text">' + esc(q.options[k]) + '</span></button>';
     }).join('');
 
     var banner = '';
-    if (graded) {
+    if (study) {
+      banner = '<div class="result-banner ok"><span class="rb-icon">✓</span>' +
+        '<div>正确答案：' + esc(q.answer) + '<span class="rb-sub">背题模式 · 直接看答案，不记入做题记录</span></div></div>';
+    } else if (graded) {
       banner = '<div class="result-banner ' + (r.correct ? 'ok' : 'bad') + '">' +
         '<span class="rb-icon">' + (r.correct ? '✓' : '×') + '</span>' +
         '<div>' + (r.correct ? '回答正确' : '回答不正确') +
@@ -1151,6 +1180,13 @@
       '</div>' +
       '<div class="progress"><i style="width:' + Math.round((idx + 1) / total * 100) + '%"></i></div>' +
       '<div class="p-meta"><span>第 ' + (idx + 1) + ' / ' + total + ' 题</span><span>已做 ' + countRecorded(s.ids) + ' / ' + total + '</span></div>' +
+      '<div class="mode-row">' +
+        '<div class="seg mode-seg" role="group" aria-label="练习模式">' +
+          '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
+          '<button type="button" class="' + (study ? 'on' : '') + '" data-act="mode-study" aria-pressed="' + study + '">背题</button>' +
+        '</div>' +
+        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '选完直接判分，答完看解析') + '</span>' +
+      '</div>' +
       '<article class="qcard">' +
         '<div class="q-head">' +
           '<span class="q-tag">单选题</span>' +
@@ -1165,19 +1201,19 @@
         '</div>' +
         '<div class="q-anno-area">' +
           '<div class="q-stem">' + esc(q.stem) + '</div>' +
-          '<p class="q-hint">点选项直接判分 · 想改答案直接点其他选项，会重新判分</p>' +
+          '<p class="q-hint">' + (study ? '背题模式：直接显示答案和解析，不记入做题记录' : '点选项直接判分 · 想改答案直接点其他选项，会重新判分') + '</p>' +
           '<div class="options">' + opts + '</div>' +
           '<canvas class="anno-canvas" data-qid="' + q.id + '" data-layer="q" aria-hidden="true"></canvas>' +
         '</div>' +
         banner +
-        (graded
+        (showAnswer
           ? '<details class="explain" open><summary><span class="dot"></span>答案解析</summary>' + explanationHtml(q) + '</details>'
           : '') +
         noteHtml(q) +
       '</article>' +
       '<div class="p-nav">' +
         '<button type="button" class="btn ghost" data-act="prev"' + (idx === 0 ? ' disabled' : '') + '>上一题</button>' +
-        '<button type="button" class="btn primary" data-act="next">' + (idx === total - 1 ? '查看小结' : '下一题') + '</button>' +
+        '<button type="button" class="btn primary" data-act="next">' + (idx === total - 1 ? (study ? '背完本组' : '查看小结') : '下一题') + '</button>' +
       '</div>' +
       annoBarHtml();
   }
@@ -1196,6 +1232,25 @@
       if (r && r.inWrong) bookBad++;
     });
     var pct = total ? Math.round(good / total * 100) : 0;
+    if (g.study) {
+      var doneCount = total - none;
+      return '<div class="page-head"><h1>本组背完了</h1><p>' + esc(g.title) + ' · 共 ' + total + ' 题</p></div>' +
+        '<div class="done-card">' +
+          '<div class="done-ring" style="--p:100"><b>✓<small>背完</small></b></div>' +
+          '<h2>趁热刷一遍，看看记住了多少</h2>' +
+          '<p>背题不记入做题记录，放心点「开始刷这一组」。</p>' +
+          '<div class="done-stats">' +
+            '<div><b>' + total + '</b><span>本组题数</span></div>' +
+            '<div><b>' + doneCount + '</b><span>做过</span></div>' +
+            '<div><b>' + bookBad + '</b><span>错题本</span></div>' +
+          '</div>' +
+          '<div class="done-actions">' +
+            '<button type="button" class="btn primary" data-act="study-to-quiz">开始刷这一组</button>' +
+            '<button type="button" class="btn ghost" data-act="summary-again">再背一遍</button>' +
+            '<button type="button" class="btn ghost" data-act="to-home">返回首页</button>' +
+          '</div>' +
+        '</div>';
+    }
     return '<div class="page-head"><h1>本组小结</h1><p>' + esc(g.title) + ' · 共 ' + total + ' 题</p></div>' +
       '<div class="done-card">' +
         '<div class="done-ring" style="--p:' + pct + '"><b>' + pct + '<small>正确率</small></b></div>' +
@@ -1682,13 +1737,14 @@
     var q = byId.get(s.ids[s.idx]);
     if (!q) return;
     var r = record(q.id);
-    if (!r) { toast('先做完这题再看讲解'); return; }
+    if (!r && !s.study) { toast('先做完这题再看讲解'); return; }
+    var mine = r ? ('你的选择：' + r.sel + (r.correct ? '（正确）' : '（错误）')) : '背题模式：直接看答案';
     document.getElementById('modal-root').innerHTML =
       '<div class="modal-backdrop" data-backdrop="1">' +
         '<div class="sheet" role="dialog" aria-modal="true" aria-label="题目讲解">' +
           '<div class="sheet-head"><h2>讲解</h2><button type="button" class="close" data-act="close-modal" aria-label="关闭">×</button></div>' +
           '<div class="explain-who">' + esc(q.chapter) + ' · 单选题</div>' +
-          '<div class="explain-mine">你的选择：' + esc(r.sel) + (r.correct ? '（正确）' : '（错误）') + '</div>' +
+          '<div class="explain-mine">' + esc(mine) + '</div>' +
           '<div class="explain-body">' + explanationHtml(q) + '</div>' +
         '</div>' +
       '</div>';
@@ -1978,7 +2034,12 @@
       var li = -1;
       if (/^[1-9]$/.test(e.key)) li = Number(e.key) - 1;
       else if (/^[a-e]$/.test(key)) li = key.charCodeAt(0) - 97;
-      if (li >= 0 && li < letters.length) { e.preventDefault(); tapOption(letters[li]); return; }
+      if (li >= 0 && li < letters.length) {
+        e.preventDefault();
+        if (s.study) { toast('背题模式：点上方「刷题」后再作答'); return; }
+        tapOption(letters[li]);
+        return;
+      }
       if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
     } else if (path === '/exam') {
@@ -2009,6 +2070,15 @@
       case 'resume': go('#/practice'); break;
       case 'chapter': startChapterByName(el.dataset.name); break;
       case 'chapter-restart': restartChapter(el.dataset.name); break;
+      case 'study-chapter': startStudyChapterByName(el.dataset.name); break;
+      case 'mode-quiz': setStudyMode(false); break;
+      case 'mode-study': setStudyMode(true); break;
+      case 'study-to-quiz':
+        if (state.lastGroup) {
+          var sq = state.lastGroup;
+          startSession(sq.ids.slice(), sq.title, { kind: sq.kind, filter: sq.filter, chapter: sq.chapter, idx: 0 });
+        }
+        break;
       case 'to-home':
         if (currentPath() === '/exam' && state.examActive) {
           go('#/home');
@@ -2042,7 +2112,7 @@
       case 'summary-again':
         if (state.lastGroup) {
           var g = state.lastGroup;
-          startSession(g.ids.slice(), g.title, { kind: g.kind, filter: g.filter, chapter: g.chapter, idx: 0 });
+          startSession(g.ids.slice(), g.title, { kind: g.kind, filter: g.filter, chapter: g.chapter, idx: 0, study: !!g.study });
         }
         break;
       case 'exam-count':
