@@ -3,7 +3,7 @@
  * 做法：同源资源一律网络优先，并给请求加一个随机查询参数，绕开 CDN / 浏览器缓存；
  *       成功后再写回缓存（用原 URL 做 key），断网时回退到缓存。
  */
-const CACHE = 'yufang-quiz-1.0.0-20261215233935';
+const CACHE = 'yufang-quiz-1.0.1-20261215235051';
 const SCOPE_INDEX = new URL('./index.html', self.location.href).href;
 const CORE = [
   './',

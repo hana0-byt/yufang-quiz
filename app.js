@@ -15,6 +15,7 @@
   var ANNO_SIZES = [1.8, 3.2, 5.2];
   var annoOn = false;
   var annoUndo = {};
+  var annoLastLayer = {};
   var noteSaveTimer = null;
   var annoObservers = [];
 
@@ -93,7 +94,7 @@
         theme: 'auto', font: 'standard', autoNext: false, examCount: 50, examMinutes: 60,
         anno: { tool: 'pen', penColor: '#1f2937', hiColor: '#f4d03f', size: 1 }
       },
-      anno: {}            // id -> { strokes:[{t,c,w,p}], note:'…' }
+      anno: {}            // id -> { strokes:[题目区], noteStrokes:[手写笔记区], note:'…' }
     };
   }
 
@@ -251,32 +252,38 @@
 
     // 批注与知识点笔记
     if (raw.anno && typeof raw.anno === 'object') {
+      function cleanStrokes(list) {
+        var out = [];
+        if (!Array.isArray(list)) return out;
+        list.slice(0, 3000).forEach(function (st) {
+          if (!st || typeof st !== 'object' || !Array.isArray(st.p)) return;
+          var pts = [];
+          for (var i = 0; i + 1 < st.p.length && pts.length < 6000; i += 2) {
+            var px = +st.p[i], py = +st.p[i + 1];
+            if (!isFinite(px) || !isFinite(py)) continue;
+            pts.push(clamp(px, 0, 1), clamp(py, 0, 1));
+          }
+          if (pts.length < 2) return;
+          var col = (typeof st.c === 'string' && ANNO_COLORS.indexOf(st.c) >= 0) ? st.c : '#1f2937';
+          out.push({
+            t: st.t === 'hi' ? 'hi' : 'pen',
+            c: col,
+            w: clamp(+st.w || 2, 0.5, 30),
+            p: pts
+          });
+        });
+        return out;
+      }
       Object.keys(raw.anno).forEach(function (oldId) {
         var id = mapId(oldId);
         var a = raw.anno[oldId];
         if (!id || !a || typeof a !== 'object') return;
-        var strokes = [];
-        if (Array.isArray(a.strokes)) {
-          a.strokes.slice(0, 3000).forEach(function (st) {
-            if (!st || typeof st !== 'object' || !Array.isArray(st.p)) return;
-            var pts = [];
-            for (var i = 0; i + 1 < st.p.length && pts.length < 6000; i += 2) {
-              var px = +st.p[i], py = +st.p[i + 1];
-              if (!isFinite(px) || !isFinite(py)) continue;
-              pts.push(clamp(px, 0, 1), clamp(py, 0, 1));
-            }
-            if (pts.length < 2) return;
-            var col = (typeof st.c === 'string' && ANNO_COLORS.indexOf(st.c) >= 0) ? st.c : '#1f2937';
-            strokes.push({
-              t: st.t === 'hi' ? 'hi' : 'pen',
-              c: col,
-              w: clamp(+st.w || 2, 0.5, 30),
-              p: pts
-            });
-          });
-        }
+        var strokes = cleanStrokes(a.strokes);
+        var noteStrokes = cleanStrokes(a.noteStrokes);
         var note = typeof a.note === 'string' ? a.note.slice(0, 4000) : '';
-        if (strokes.length || note) s.anno[id] = { strokes: strokes, note: note };
+        if (strokes.length || noteStrokes.length || note) {
+          s.anno[id] = { strokes: strokes, noteStrokes: noteStrokes, note: note };
+        }
       });
     }
 
@@ -660,8 +667,9 @@
   // ---------- 批注（手写 + 知识点笔记） ----------
   function ensureAnno(qid) {
     var a = state.anno[qid];
-    if (!a) a = state.anno[qid] = { strokes: [], note: '' };
+    if (!a) a = state.anno[qid] = { strokes: [], noteStrokes: [], note: '' };
     if (!Array.isArray(a.strokes)) a.strokes = [];
+    if (!Array.isArray(a.noteStrokes)) a.noteStrokes = [];
     if (typeof a.note !== 'string') a.note = '';
     return a;
   }
@@ -678,19 +686,35 @@
   function flushNoteSave() {
     if (noteSaveTimer) { clearTimeout(noteSaveTimer); noteSaveTimer = null; save(); }
   }
-  function pushUndo(qid) {
+  function annoArray(qid, layer) {
     var a = state.anno[qid];
-    var snap = (a && Array.isArray(a.strokes)) ? a.strokes.slice() : [];
+    if (!a) return [];
+    return layer === 'note' && Array.isArray(a.noteStrokes) ? a.noteStrokes : (Array.isArray(a.strokes) ? a.strokes : []);
+  }
+  function setAnnoArray(qid, layer, arr) {
+    var a = ensureAnno(qid);
+    if (layer === 'note') a.noteStrokes = arr; else a.strokes = arr;
+  }
+  function pushUndo(qid, layer) {
+    var snap = annoArray(qid, layer).slice();
     var stack = annoUndo[qid] || (annoUndo[qid] = []);
-    stack.push(snap);
+    stack.push({ layer: layer, arr: snap });
     if (stack.length > 20) stack.shift();
   }
   function noteHtml(q) {
     var a = state.anno[q.id];
     var note = (a && a.note) ? a.note : '';
-    var open = !!note || annoOn;
+    var hasHand = !!(a && a.noteStrokes && a.noteStrokes.length);
+    var open = !!note || hasHand || annoOn;
     return '<details class="q-note"' + (open ? ' open' : '') + '>' +
-      '<summary>' + icon('pen') + '我的笔记' + (note ? ' · ' + note.length + ' 字' : '') + '</summary>' +
+      '<summary>' + icon('pen') + '我的笔记' + (note ? ' · ' + note.length + ' 字' : '') + (hasHand ? ' · 有手写' : '') + '</summary>' +
+      '<div class="note-hand">' +
+        '<div class="note-hand-label">知识点手写区 <span>点「批注」后用笔 / 手指写</span></div>' +
+        '<div class="note-hand-wrap">' +
+          '<canvas class="anno-canvas note-canvas" data-qid="' + q.id + '" data-layer="note" aria-hidden="true"></canvas>' +
+          (hasHand ? '' : '<div class="note-hand-hint">在这里写知识点</div>') +
+        '</div>' +
+      '</div>' +
       '<textarea class="anno-note-input" data-qid="' + q.id + '" rows="3" placeholder="把这题的知识点、易错点记在这儿，自动保存…">' +
       esc(note) + '</textarea>' +
     '</details>';
@@ -776,6 +800,7 @@
       var wrap = canvas.parentElement;
       var qid = canvas.getAttribute('data-qid');
       if (!wrap || !qid) return;
+      var layer = canvas.getAttribute('data-layer') === 'note' ? 'note' : 'q';
       var readOnly = canvas.hasAttribute('data-readonly');
       var interactive = !readOnly && annoOn;
       var view = { w: 0, h: 0, dpr: 0, ctx: null };
@@ -785,8 +810,7 @@
         var ctx = view.ctx;
         if (!ctx) return;
         ctx.clearRect(0, 0, view.w, view.h);
-        var a = state.anno[qid];
-        drawStrokes(ctx, a ? a.strokes : [], view.w, view.h);
+        drawStrokes(ctx, annoArray(qid, layer), view.w, view.h);
         if (drawing) drawStrokes(ctx, [drawing], view.w, view.h);
       }
       function layout() {
@@ -813,12 +837,12 @@
         };
       }
       function eraseAt(pt) {
-        var a = ensureAnno(qid);
-        if (!a.strokes.length) return false;
-        for (var i = a.strokes.length - 1; i >= 0; i--) {
-          if (strokeHit(a.strokes[i], pt, view.w, view.h)) {
-            if (!erasingSnap) { pushUndo(qid); erasingSnap = true; }
-            a.strokes.splice(i, 1);
+        var arr = annoArray(qid, layer);
+        if (!arr.length) return false;
+        for (var i = arr.length - 1; i >= 0; i--) {
+          if (strokeHit(arr[i], pt, view.w, view.h)) {
+            if (!erasingSnap) { pushUndo(qid, layer); erasingSnap = true; }
+            arr.splice(i, 1);
             erasedAny = true;
             redraw();
             return true;
@@ -829,9 +853,18 @@
       function finish(e) {
         if (drawing) {
           var a = ensureAnno(qid);
-          pushUndo(qid);
-          a.strokes.push(drawing);
+          pushUndo(qid, layer);
+          if (layer === 'note') a.noteStrokes.push(drawing); else a.strokes.push(drawing);
           drawing = null;
+          if (layer === 'note') {
+            var hint = wrap.querySelector('.note-hand-hint');
+            if (hint) hint.style.display = 'none';
+            var det = canvas.closest ? canvas.closest('details.q-note') : null;
+            if (det) {
+              var sm = det.querySelector('summary');
+              if (sm && sm.textContent.indexOf('有手写') < 0) sm.textContent += ' · 有手写';
+            }
+          }
           save();
           redraw();
         }
@@ -852,6 +885,8 @@
         ro.observe(wrap);
         annoObservers.push(ro);
       }
+      canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      canvas.addEventListener('selectstart', function (e) { e.preventDefault(); });
       if (!interactive) return;
 
       canvas.classList.add('active');
@@ -859,6 +894,7 @@
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        annoLastLayer[qid] = layer;
         var cfg = state.settings.anno;
         var pt = getPoint(e);
         if (cfg.tool === 'eraser') {
@@ -928,7 +964,9 @@
     if (!qid) return;
     var stack = annoUndo[qid];
     if (!stack || !stack.length) { toast('没有可撤销的批注'); return; }
-    ensureAnno(qid).strokes = stack.pop();
+    var last = stack.pop();
+    var layer = (last && last.layer === 'note') ? 'note' : 'q';
+    setAnnoArray(qid, layer, last && Array.isArray(last.arr) ? last.arr : []);
     save(); render();
     toast('已撤销上一笔');
   }
@@ -936,12 +974,14 @@
     var qid = currentAnnoQid();
     if (!qid) return;
     var a = ensureAnno(qid);
-    if (!a.strokes.length) { toast('这道题还没有手写批注'); return; }
-    if (!window.confirm('清空这道题的手写批注？')) return;
-    pushUndo(qid);
+    if (!a.strokes.length && !a.noteStrokes.length) { toast('这道题还没有手写内容'); return; }
+    if (!window.confirm('清空这道题的题目批注和手写笔记？（已输入的文字笔记不受影响）')) return;
+    if (a.strokes.length) pushUndo(qid, 'q');
+    if (a.noteStrokes.length) pushUndo(qid, 'note');
     a.strokes = [];
+    a.noteStrokes = [];
     save(); render();
-    toast('已清空批注');
+    toast('已清空手写内容');
   }
 
   // ---------- 首页 ----------
@@ -1127,7 +1167,7 @@
           '<div class="q-stem">' + esc(q.stem) + '</div>' +
           '<p class="q-hint">点选项直接判分 · 想改答案直接点其他选项，会重新判分</p>' +
           '<div class="options">' + opts + '</div>' +
-          '<canvas class="anno-canvas" data-qid="' + q.id + '" aria-hidden="true"></canvas>' +
+          '<canvas class="anno-canvas" data-qid="' + q.id + '" data-layer="q" aria-hidden="true"></canvas>' +
         '</div>' +
         banner +
         (graded
@@ -1378,7 +1418,7 @@
           '<div class="q-stem">' + esc(q.stem) + '</div>' +
           '<p class="q-hint">点选答案，可改选，交卷后统一评分</p>' +
           '<div class="options">' + opts + '</div>' +
-          '<canvas class="anno-canvas" data-qid="' + q.id + '" aria-hidden="true"></canvas>' +
+          '<canvas class="anno-canvas" data-qid="' + q.id + '" data-layer="q" aria-hidden="true"></canvas>' +
         '</div>' +
         noteHtml(q) +
       '</article>' +
@@ -1508,6 +1548,7 @@
       var ok = !!sel && sel === q.answer;
       var a = state.anno[q.id];
       var hasStrokes = !!(a && a.strokes && a.strokes.length);
+      var hasHandNote = !!(a && a.noteStrokes && a.noteStrokes.length);
       var letters = Object.keys(q.options).sort();
       var opts = letters.map(function (k) {
         var cls = 'opt';
@@ -1523,12 +1564,17 @@
         '<div class="q-anno-area">' +
           '<div class="ri-stem">' + esc(q.stem) + '</div>' +
           '<div class="options review-options">' + opts + '</div>' +
-          (hasStrokes ? '<canvas class="anno-canvas" data-qid="' + q.id + '" data-readonly="1" aria-hidden="true"></canvas>' : '') +
+          (hasStrokes ? '<canvas class="anno-canvas" data-qid="' + q.id + '" data-layer="q" data-readonly="1" aria-hidden="true"></canvas>' : '') +
         '</div>' +
         '<div class="result-banner ' + (ok ? 'ok' : 'bad') + '"><span class="rb-icon">' + (ok ? '✓' : '×') + '</span>' +
           '<div>' + (ok ? '答对' : (sel ? '答错' : '未答')) +
           '<span class="rb-sub">我的答案：' + esc(sel || '（未答）') + '　正确答案：' + esc(q.answer) + '</span></div></div>' +
         '<div class="explain review-explain">' + explanationHtml(q) + '</div>' +
+        (hasHandNote
+          ? '<div class="review-note-hand"><b>手写笔记</b><div class="note-hand-wrap">' +
+            '<canvas class="anno-canvas note-canvas" data-qid="' + q.id + '" data-layer="note" data-readonly="1" aria-hidden="true"></canvas>' +
+            '</div></div>'
+          : '') +
         (a && a.note ? '<div class="review-note"><b>我的笔记</b><span>' + esc(a.note) + '</span></div>' : '') +
       '</div>';
     }).join('');
@@ -2047,7 +2093,7 @@
         if (qid) {
           var a = ensureAnno(qid);
           a.note = e.target.value.slice(0, 4000);
-          if (!a.strokes.length && !a.note) delete state.anno[qid];
+          if (!a.strokes.length && !a.noteStrokes.length && !a.note) delete state.anno[qid];
           scheduleSave();
         }
       } else if (e.target && e.target.id === 'search-input') {

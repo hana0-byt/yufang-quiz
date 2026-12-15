@@ -701,6 +701,7 @@ body[data-view="practice"] .toast, body[data-view="exam"] .toast { bottom: 32px;
 .anno-canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
   pointer-events: none; touch-action: none; border-radius: 10px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .anno-canvas.active { pointer-events: auto; cursor: crosshair; }
 
@@ -711,6 +712,7 @@ body[data-view="practice"] .toast, body[data-view="exam"] .toast { bottom: 32px;
 .q-note summary {
   cursor: pointer; list-style: none; padding: 11px 2px; font-size: 13px;
   font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 6px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .q-note summary::-webkit-details-marker { display: none; }
 .q-note summary svg { width: 15px; height: 15px; }
@@ -720,6 +722,40 @@ body[data-view="practice"] .toast, body[data-view="exam"] .toast { bottom: 32px;
   font: inherit; font-size: 14px; line-height: 1.7; margin: 0 0 12px; display: block;
 }
 .q-note textarea:focus { outline: none; border-color: var(--brand); }
+
+.note-hand {
+  margin: 0 0 12px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.note-hand-label {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 12px 2px 8px; font-size: 12.5px; font-weight: 700; color: var(--muted);
+}
+.note-hand-label span { font-size: 11.5px; font-weight: 500; }
+.note-hand-wrap {
+  position: relative; height: 156px; border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; background-color: var(--surface);
+  background-image: repeating-linear-gradient(
+    transparent 0, transparent 27px,
+    color-mix(in srgb, var(--line) 70%, transparent) 27px,
+    color-mix(in srgb, var(--line) 70%, transparent) 28px
+  );
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.note-canvas { z-index: 1; }
+.note-hand-hint {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--muted); font-size: 12.5px; pointer-events: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.review-note-hand { margin-top: 10px; }
+.review-note-hand b { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+.review-note-hand .note-hand-wrap { height: 140px; }
+
+.q-anno-area,
+.note-hand-wrap {
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
 
 .review-note {
   margin-top: 10px; font-size: 13px; color: var(--ink); background: var(--brand-soft);
@@ -773,7 +809,7 @@ body[data-anno="on"] .update-bar { bottom: 96px; }
   .anno-bar button { width: 36px; height: 36px; }
   body[data-anno="on"] .app { padding-bottom: 112px; }
 }
-@media (max-width: 620px) {
+@media (max-width: 760px) {
   .anno-bar {
     flex-wrap: wrap; width: calc(100vw - 20px); max-width: none;
     overflow-x: visible; justify-content: center; row-gap: 2px;
