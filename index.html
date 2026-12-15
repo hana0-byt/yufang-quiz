@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b1e25">
-  <meta name="description" content="学习站：病理解剖学、预防医学等课程复习入口。点开就能学，每个人的进度独立保存在自己的浏览器里。">
+  <meta name="description" content="学习站：病理解剖学、诊断学、预防医学等课程复习入口。点开就能学，每个人的进度独立保存在自己的浏览器里。">
   <meta property="og:title" content="学习站 · 一起学习">
-  <meta property="og:description" content="独乐乐不如众乐乐。病理解剖学、预防医学的复习入口，点一格就能开始学。">
+  <meta property="og:description" content="独乐乐不如众乐乐。病理解剖学、诊断学、预防医学的复习入口，点一格就能开始学。">
   <meta property="og:type" content="website">
   <title>学习站 · 一起学习</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b1e25'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='bold' fill='%23f2e9d8'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
@@ -132,6 +132,7 @@
     .subject::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--accent); }
     a.subject:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: var(--shadow); }
     .subject.patho { --accent: #8b2f3f; --accent-soft: #f5e2e4; --mark-ink: #fff; }
+    .subject.zhenduan { --accent: #1f5f8b; --accent-soft: #e1edf7; --mark-ink: #fff; }
     .subject.yufang { --accent: #0e7c74; --accent-soft: #dff1ed; --mark-ink: #fff; }
     .subject.jineng { --accent: #5b4b8a; --accent-soft: #ece8f6; --mark-ink: #fff; }
     .sub-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
@@ -183,6 +184,7 @@
     /* 深色适配 */
     @media (prefers-color-scheme: dark) {
       .subject.patho { --accent: #e78b99; --accent-soft: #3a2025; --mark-ink: #241014; }
+      .subject.zhenduan { --accent: #7fb6e6; --accent-soft: #17324a; --mark-ink: #06121e; }
       .subject.yufang { --accent: #58c8b8; --accent-soft: #12332d; --mark-ink: #07201c; }
       .subject.jineng { --accent: #b3a2ee; --accent-soft: #2a2444; --mark-ink: #171229; }
       :focus-visible { outline-color: #e78b99; }
@@ -262,7 +264,7 @@
             <a class="btn btn-ghost-light" href="#subjects">看看课程格子</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><b id="open-count">3</b> 门已开放</span>
+            <span class="hero-chip"><b id="open-count">4</b> 门已开放</span>
             <span class="hero-chip">不用注册 · 进度存本机</span>
           </div>
         </div>
@@ -274,7 +276,7 @@
             <div class="eyebrow">COURSES</div>
             <h2 id="subjects-title">课程格子</h2>
           </div>
-          <p><b id="subject-count">3</b> 格 · 点击进入 · 进度自动记在自己的浏览器里</p>
+          <p><b id="subject-count">4</b> 格 · 点击进入 · 进度自动记在自己的浏览器里</p>
         </div>
 
         <div class="subject-grid">
@@ -294,6 +296,24 @@
               </div>
             </div>
             <div class="sub-foot"><span>章节 · 对比 · 回忆 · 报告</span><span class="enter">进入学习 →</span></div>
+          </a>
+
+          <a class="subject zhenduan" href="./zhenduan/" aria-label="进入诊断学复习站">
+            <div class="sub-top">
+              <div class="sub-mark" aria-hidden="true">诊</div>
+              <span class="sub-status">已开放</span>
+            </div>
+            <div class="sub-kicker">DIAGNOSTICS</div>
+            <h2>诊断学</h2>
+            <p class="sub-desc">13 章 PPT 精讲、15 组对比速记、50 张主动回忆卡、119 道自编自测题。症状学、一般检查、心肺腹查体和临床沟通都在。</p>
+            <div class="sub-progress">
+              <div class="sub-bar"><i id="zhenduan-bar"></i></div>
+              <div class="sub-progress-text">
+                <span id="zhenduan-done">已做 0 / 119 题</span>
+                <span id="zhenduan-extra">已看 0 / 13 章 · 记住 0 / 50 张</span>
+              </div>
+            </div>
+            <div class="sub-foot"><span>章节 · 对比 · 回忆 · 病例</span><span class="enter">进入学习 →</span></div>
           </a>
 
           <a class="subject yufang" href="./yufang/" aria-label="进入预防医学刷题站">
@@ -379,9 +399,12 @@
     (function () {
       'use strict';
       var PATHO_KEY = 'patho-review-v1';
+      var ZHENDUAN_KEY = 'zhenduan-review-v1';
       var YUFANG_KEY = 'yufang-quiz-v2';
       var JINENG_KEY = 'jineng-quiz-share-v1';
-      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_CARDS = 48, YUFANG_TOTAL = 397, JINENG_TOTAL = 196;
+      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_CARDS = 48,
+        ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_CARDS = 50,
+        YUFANG_TOTAL = 397, JINENG_TOTAL = 196;
 
       function read(key) {
         try {
@@ -426,6 +449,14 @@
         setText('patho-done', '已做 ' + Math.min(pDone, PATHO_TOTAL) + ' / ' + PATHO_TOTAL + ' 题');
         setText('patho-extra', '已看 ' + Math.min(pChapters, PATHO_CHAPTERS) + ' / ' + PATHO_CHAPTERS + ' 章 · 记住 ' + Math.min(pCards, PATHO_CARDS) + ' / ' + PATHO_CARDS + ' 张');
         setBar('patho-bar', percent(pDone, PATHO_TOTAL));
+
+        var z = read(ZHENDUAN_KEY) || {};
+        var zDone = countKeys(z.records);
+        var zChapters = countKeys(z.visited);
+        var zCards = countKnown(z.cards);
+        setText('zhenduan-done', '已做 ' + Math.min(zDone, ZHENDUAN_TOTAL) + ' / ' + ZHENDUAN_TOTAL + ' 题');
+        setText('zhenduan-extra', '已看 ' + Math.min(zChapters, ZHENDUAN_CHAPTERS) + ' / ' + ZHENDUAN_CHAPTERS + ' 章 · 记住 ' + Math.min(zCards, ZHENDUAN_CARDS) + ' / ' + ZHENDUAN_CARDS + ' 张');
+        setBar('zhenduan-bar', percent(zDone, ZHENDUAN_TOTAL));
 
         var y = read(YUFANG_KEY) || {};
         var yDone = countKeys(y.records);
