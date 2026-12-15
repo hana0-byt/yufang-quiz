@@ -253,7 +253,7 @@
         <div class="hero-inner">
           <div class="eyebrow">STUDY HUB · 独乐乐不如众乐乐</div>
           <h1 id="hero-title">选一门，开始学。</h1>
-          <p>一个人学会，不如一群人都会。把这一页发给同学——每个人打开后，做题记录、错题本和背诵进度都只存在自己的浏览器里，互不影响。</p>
+          <p>一个人学会，不如一群人都会。把这一页发给同学——每个人打开后，做题记录、错题本和学习进度都只存在自己的浏览器里，互不影响。</p>
           <div class="hero-actions">
             <button type="button" class="btn btn-light" data-share>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.5M8.4 13.2l7.2 4.5"/></svg>
@@ -262,8 +262,7 @@
             <a class="btn btn-ghost-light" href="#subjects">看看课程格子</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><b id="open-count">2</b> 门已开放</span>
-            <span class="hero-chip"><b id="soon-count">1</b> 门准备中</span>
+            <span class="hero-chip"><b id="open-count">3</b> 门已开放</span>
             <span class="hero-chip">不用注册 · 进度存本机</span>
           </div>
         </div>
@@ -315,20 +314,23 @@
             <div class="sub-foot"><span>刷题 · 模拟考 · 报告</span><span class="enter">进入刷题 →</span></div>
           </a>
 
-          <article class="subject jineng soon" aria-label="机能实验学，暂未开放">
+          <a class="subject jineng" href="./jineng/" aria-label="进入机能实验学刷题站">
             <div class="sub-top">
               <div class="sub-mark" aria-hidden="true">机</div>
-              <span class="sub-status">准备中</span>
+              <span class="sub-status">已开放</span>
             </div>
             <div class="sub-kicker">FUNCTIONAL EXPERIMENT</div>
             <h2>机能实验学</h2>
-            <p class="sub-desc">这一格先留着。等复习资料准备好了，就把这门课也装进来。</p>
+            <p class="sub-desc">15 章、196 道题：多选 / 不定项 / 流程排序。刷题、Muse 讲解、错题本、模拟考试和学习报告都在。</p>
             <div class="sub-progress">
-              <div class="sub-bar"><i></i></div>
-              <div class="sub-progress-text"><span>还没有内容</span><span>待开放</span></div>
+              <div class="sub-bar"><i id="jineng-bar"></i></div>
+              <div class="sub-progress-text">
+                <span id="jineng-done">已做 0 / 196 题</span>
+                <span id="jineng-extra">错题本 0 题</span>
+              </div>
             </div>
-            <div class="sub-foot"><span>以后还可以加更多课</span><span class="enter soon-label">敬请期待</span></div>
-          </article>
+            <div class="sub-foot"><span>刷题 · 讲解 · 模拟考 · Muse 制作</span><span class="enter">进入刷题 →</span></div>
+          </a>
         </div>
       </section>
 
@@ -346,7 +348,7 @@
           <div class="how-item">
             <b>02</b>
             <h3>进度只存本机</h3>
-            <p>做题记录、错题本、背诵进度都存在你自己的浏览器里，别人看不到。</p>
+            <p>做题记录、错题本、学习进度都存在你自己的浏览器里，别人看不到。</p>
           </div>
           <div class="how-item">
             <b>03</b>
@@ -361,7 +363,7 @@
           </div>
           <button type="button" class="btn btn-dark" data-share>复制本页链接</button>
         </div>
-        <p class="fine-print">换手机、换浏览器或清理浏览器数据前，记得在课程页面里导出记录。两门课在同一台设备上的进度互相独立。</p>
+        <p class="fine-print">换手机、换浏览器或清理浏览器数据前，记得在课程页面里导出记录。各门课在同一台设备上的进度互相独立。</p>
       </section>
     </div>
   </main>
@@ -378,7 +380,8 @@
       'use strict';
       var PATHO_KEY = 'patho-review-v1';
       var YUFANG_KEY = 'yufang-quiz-v2';
-      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_CARDS = 48, YUFANG_TOTAL = 397;
+      var JINENG_KEY = 'jineng-quiz-share-v1';
+      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_CARDS = 48, YUFANG_TOTAL = 397, JINENG_TOTAL = 196;
 
       function read(key) {
         try {
@@ -431,10 +434,16 @@
         setText('yufang-extra', '错题本 ' + yWrong + ' 题');
         setBar('yufang-bar', percent(yDone, YUFANG_TOTAL));
 
+        var j = read(JINENG_KEY) || {};
+        var jDone = countKeys(j.records);
+        var jWrong = countWrong(j.records);
+        setText('jineng-done', '已做 ' + Math.min(jDone, JINENG_TOTAL) + ' / ' + JINENG_TOTAL + ' 题');
+        setText('jineng-extra', '错题本 ' + jWrong + ' 题');
+        setBar('jineng-bar', percent(jDone, JINENG_TOTAL));
+
         var open = document.querySelectorAll('.subject:not(.soon)').length;
         var soon = document.querySelectorAll('.subject.soon').length;
         setText('open-count', String(open));
-        setText('soon-count', String(soon));
         setText('subject-count', String(open + soon));
       }
 
