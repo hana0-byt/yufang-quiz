@@ -147,6 +147,17 @@
         };
         if (raw.session.chapter) ss.chapter = String(raw.session.chapter);
         if (raw.session.study) ss.study = true;
+        if (raw.session.fresh) ss.fresh = true;
+        ss.attempts = {};
+        if (raw.session.attempts && typeof raw.session.attempts === 'object') {
+          Object.keys(raw.session.attempts).forEach(function (oldId) {
+            var id = mapId(oldId);
+            var a = raw.session.attempts[oldId];
+            if (!id || !a || typeof a !== 'object') return;
+            var sel = String(a.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
+            if (sel && byId.get(id).options[sel]) ss.attempts[id] = { sel: sel, correct: sel === byId.get(id).answer };
+          });
+        }
         if (raw.session.counted && typeof raw.session.counted === 'object') {
           Object.keys(raw.session.counted).forEach(function (oldId) {
             var id = mapId(oldId);
@@ -265,8 +276,18 @@
       if (gids.length) {
         s.lastGroup = {
           ids: gids, title: String(lg.title || '本组'), kind: lg.kind || '',
-          filter: 'all', chapter: lg.chapter || null, study: !!lg.study
+          filter: 'all', chapter: lg.chapter || null, study: !!lg.study,
+          fresh: !!lg.fresh, attempts: {}
         };
+        if (lg.attempts && typeof lg.attempts === 'object') {
+          Object.keys(lg.attempts).forEach(function (oldId) {
+            var id = mapId(oldId);
+            var a = lg.attempts[oldId];
+            if (!id || !a || typeof a !== 'object') return;
+            var sel = String(a.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
+            if (sel && byId.get(id).options[sel]) s.lastGroup.attempts[id] = { sel: sel, correct: sel === byId.get(id).answer };
+          });
+        }
       }
     }
 
@@ -534,6 +555,8 @@
       title: title || '继续刷题',
       kind: opts.kind || '',
       study: !!opts.study,
+      fresh: !!opts.fresh,
+      attempts: {},
       filter: 'all',
       counted: {},
       startedAt: Date.now()
@@ -546,17 +569,17 @@
   function doRandom() {
     var saved = savedRandom();
     if (saved) startSession(saved.ids, '全部随机', { kind: 'random', idx: saved.idx });
-    else startSession(shuffle(poolIds()), '全部随机', { kind: 'random', idx: 0 });
+    else startSession(shuffle(poolIds()), '全部随机', { kind: 'random', idx: 0, fresh: true });
   }
   function doReshuffle() {
     if (!savedRandom()) return;
     if (!window.confirm('会重新打乱全部 ' + DATA.length + ' 题的顺序并从第 1 题开始刷。已做记录和错题本不会清掉。')) return;
-    startSession(shuffle(poolIds()), '全部随机', { kind: 'random', idx: 0 });
+    startSession(shuffle(poolIds()), '全部随机', { kind: 'random', idx: 0, fresh: true });
   }
   function doWrong() {
     var ids = wrongIds();
     if (!ids.length) { toast('错题本是空的，去刷几题吧'); return; }
-    startSession(ids, '错题本', { kind: 'wrong' });
+    startSession(ids, '错题本', { kind: 'wrong', fresh: true });
   }
   function doUnseen() {
     var saved = state.unseen && state.unseen.all;
@@ -570,20 +593,20 @@
     }
     var fresh = shuffle(unseenIds());
     if (!fresh.length) { toast('没有未做过的题了'); return; }
-    startSession(fresh, '只刷未做过的', { kind: 'unseen', idx: 0 });
+    startSession(fresh, '只刷未做过的', { kind: 'unseen', idx: 0, fresh: true });
   }
-  function startChapterByName(name, forceIdx) {
+  function startChapterByName(name, forceIdx, fresh) {
     var ch = null;
     CHAPTERS.forEach(function (c) { if (c.name === name) ch = c; });
     if (!ch) return;
     var ids = DATA.filter(function (q) { return q.ci === ch.i; }).map(function (q) { return q.id; });
     var saved = savedChapterIdx(name, ids.length);
     var idx = forceIdx != null ? forceIdx : (saved == null ? 0 : saved);
-    startSession(ids, name, { kind: 'chapter', chapter: name, idx: idx });
+    startSession(ids, name, { kind: 'chapter', chapter: name, idx: idx, fresh: !!fresh });
   }
   function restartChapter(name) {
     if (!window.confirm('会从第 1 题重新开始「' + name + '」。已做记录和错题本不会清掉，只重置本章的断点位置。')) return;
-    startChapterByName(name, 0);
+    startChapterByName(name, 0, true);
   }
   function startStudyChapterByName(name) {
     var ch = null;
@@ -621,7 +644,7 @@
     if (!reshuffle && saved.length === pool.length && pool.length) {
       startSession(saved, title, { kind: 'custom', idx: clamp(state.custom.idx || 0, 0, saved.length - 1) });
     } else {
-      startSession(shuffle(pool), title, { kind: 'custom', idx: 0 });
+      startSession(shuffle(pool), title, { kind: 'custom', idx: 0, fresh: true });
     }
   }
   function viewCustom() {
@@ -658,6 +681,7 @@
     var s = state.session;
     if (!s || !!s.study === !!on) return;
     s.study = !!on;
+    if (!on) s.fresh = true;
     persistSession();
     render();
     toast(on ? '已切到背题：直接看答案，不记入做题记录' : '已切到刷题：点选项开始作答');
@@ -665,7 +689,7 @@
   function startSingle(id) {
     var q = byId.get(id);
     if (!q) return;
-    startSession([id], chOf(q.ci).title, { kind: 'single' });
+    startSession([id], chOf(q.ci).title, { kind: 'single', fresh: true });
   }
   function masterQuestion(id) {
     var r = record(id);
@@ -691,7 +715,9 @@
     if (!q || !q.options[letter]) return;
     cancelAutoNext();
     var prev = record(q.id);
-    if (prev && prev.sel === letter && !prev.inWrong) return;
+    var att = (s.attempts || {})[q.id];
+    if (s.fresh) { if (att && att.sel === letter) return; }
+    else if (prev && prev.sel === letter && !prev.inWrong) return;
     var streak = prev ? (prev.streak || 0) : 0;
     var inWrong = prev ? !!prev.inWrong : false;
     var mastered = prev ? !!prev.mastered : false;
@@ -711,6 +737,8 @@
       streak = 0; inWrong = true; mastered = false;
     }
     s.counted[q.id] = counted;
+    if (!s.attempts) s.attempts = {};
+    s.attempts[q.id] = { sel: letter, correct: ok };
     state.records[q.id] = { sel: letter, correct: ok, streak: streak, inWrong: inWrong, mastered: mastered };
     markDaily(q.id);
     persistSession();
@@ -758,7 +786,8 @@
     }
     state.lastGroup = {
       ids: s.ids.slice(), title: s.title, kind: s.kind,
-      filter: 'all', chapter: s.chapter || null, study: !!s.study
+      filter: 'all', chapter: s.chapter || null, study: !!s.study,
+      fresh: !!s.fresh, attempts: s.attempts || {}
     };
     state.session = null;
     save();
@@ -1377,7 +1406,7 @@
     s.idx = idx;
     var q = byId.get(s.ids[idx]);
     if (!q) return '';
-    var r = record(q.id);
+    var r = s.fresh ? ((s.attempts || {})[q.id] || null) : record(q.id);
     var graded = !!r;
     var study = !!s.study;
     var showAnswer = graded || study;
@@ -1412,7 +1441,7 @@
         '<button type="button" class="p-sheet" data-act="sheet">' + icon('list') + '题号 ' + (idx + 1) + '/' + total + '</button>' +
       '</div>' +
       '<div class="progress"><i style="width:' + Math.round((idx + 1) / total * 100) + '%"></i></div>' +
-      '<div class="p-meta"><span>第 ' + (idx + 1) + ' / ' + total + ' 题</span><span>已做 ' + countRecorded(s.ids) + ' / ' + total + '</span></div>' +
+      '<div class="p-meta"><span>第 ' + (idx + 1) + ' / ' + total + ' 题</span><span>已做 ' + (s.fresh ? s.ids.filter(function (id) { return !!(s.attempts || {})[id]; }).length : countRecorded(s.ids)) + ' / ' + total + '</span></div>' +
       '<div class="mode-row">' +
         '<div class="seg mode-seg" role="group" aria-label="练习模式">' +
           '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
@@ -1458,11 +1487,12 @@
     var total = g.ids.length;
     var good = 0, bad = 0, none = 0, bookBad = 0;
     g.ids.forEach(function (id) {
-      var r = record(id);
+      var rec = record(id);
+      var r = g.fresh ? ((g.attempts || {})[id] || null) : rec;
       if (!r) none++;
       else if (r.correct) good++;
       else bad++;
-      if (r && r.inWrong) bookBad++;
+      if (rec && rec.inWrong) bookBad++;
     });
     var pct = total ? Math.round(good / total * 100) : 0;
     if (g.study) {
@@ -1928,7 +1958,7 @@
         if (run.answers[id]) cls += ' answered';
         if (run.marked[id]) cls += ' marked';
       } else {
-        var r = record(id);
+        var r = run.fresh ? ((run.attempts || {})[id] || null) : record(id);
         if (r) cls += (r.correct ? ' ok' : ' bad');
       }
       if (i === run.idx) cls += ' current';
@@ -1969,7 +1999,7 @@
     if (!s) return;
     var q = byId.get(s.ids[s.idx]);
     if (!q) return;
-    var r = record(q.id);
+    var r = s.fresh ? ((s.attempts || {})[q.id] || null) : record(q.id);
     if (!r && !s.study) { toast('先做完这题再看讲解'); return; }
     var mine = r ? ('你的选择：' + r.sel + (r.correct ? '（正确）' : '（错误）')) : '背题模式：直接看答案';
     document.getElementById('modal-root').innerHTML =
@@ -2364,7 +2394,7 @@
       case 'study-to-quiz':
         if (state.lastGroup) {
           var sq = state.lastGroup;
-          startSession(sq.ids.slice(), sq.title, { kind: sq.kind, filter: sq.filter, chapter: sq.chapter, idx: 0 });
+          startSession(sq.ids.slice(), sq.title, { kind: sq.kind, filter: sq.filter, chapter: sq.chapter, idx: 0, fresh: true });
         }
         break;
       case 'to-home':
@@ -2394,13 +2424,13 @@
           var sg = state.lastGroup;
           var sids = sg.ids.filter(function (id) { var r = record(id); return !!(r && r.inWrong); });
           if (!sids.length) { toast('本组没有错题'); break; }
-          startSession(sids, sg.title + ' · 错题');
+          startSession(sids, sg.title + ' · 错题', { fresh: true });
         }
         break;
       case 'summary-again':
         if (state.lastGroup) {
           var g = state.lastGroup;
-          startSession(g.ids.slice(), g.title, { kind: g.kind, filter: g.filter, chapter: g.chapter, idx: 0, study: !!g.study });
+          startSession(g.ids.slice(), g.title, { kind: g.kind, filter: g.filter, chapter: g.chapter, idx: 0, study: !!g.study, fresh: !g.study });
         }
         break;
       case 'exam-count':
