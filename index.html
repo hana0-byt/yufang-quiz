@@ -287,15 +287,15 @@
             </div>
             <div class="sub-kicker">PATHOLOGY</div>
             <h2>病理解剖学</h2>
-            <p class="sub-desc">12 章 PPT 精讲、21 组对比速记、48 张主动回忆卡、139 道自编自测题。错题本连对 2 次自动移出。</p>
+            <p class="sub-desc">12 章 PPT 精讲、21 组对比速记、208 张背诵卡、139 道自编自测题。首页一键开始背诵，错题本连对 2 次自动移出。</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="patho-bar"></i></div>
               <div class="sub-progress-text">
                 <span id="patho-done">已做 0 / 139 题</span>
-                <span id="patho-extra">已看 0 / 12 章 · 记住 0 / 48 张</span>
+                <span id="patho-extra">已看 0 / 12 章 · 已背 0 / 208 张</span>
               </div>
             </div>
-            <div class="sub-foot"><span>章节 · 对比 · 回忆 · 报告</span><span class="enter">进入学习 →</span></div>
+            <div class="sub-foot"><span>章节 · 对比 · 背诵 · 报告</span><span class="enter">进入学习 →</span></div>
           </a>
 
           <a class="subject zhenduan" href="./zhenduan/" aria-label="进入诊断学复习站">
@@ -305,15 +305,15 @@
             </div>
             <div class="sub-kicker">DIAGNOSTICS</div>
             <h2>诊断学</h2>
-            <p class="sub-desc">13 章 PPT 精讲、15 组对比速记、50 张主动回忆卡、119 道自编自测题。症状学、一般检查、心肺腹查体和临床沟通都在。</p>
+            <p class="sub-desc">13 章 PPT 精讲、15 组对比速记、234 张背诵卡、119 道自编自测题。首页一键开始背诵，症状学、一般检查、心肺腹查体和临床沟通都在。</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="zhenduan-bar"></i></div>
               <div class="sub-progress-text">
                 <span id="zhenduan-done">已做 0 / 119 题</span>
-                <span id="zhenduan-extra">已看 0 / 13 章 · 记住 0 / 50 张</span>
+                <span id="zhenduan-extra">已看 0 / 13 章 · 已背 0 / 234 张</span>
               </div>
             </div>
-            <div class="sub-foot"><span>章节 · 对比 · 回忆 · 病例</span><span class="enter">进入学习 →</span></div>
+            <div class="sub-foot"><span>章节 · 对比 · 背诵 · 病例</span><span class="enter">进入学习 →</span></div>
           </a>
 
           <a class="subject yufang" href="./yufang/" aria-label="进入预防医学刷题站">
@@ -402,8 +402,8 @@
       var ZHENDUAN_KEY = 'zhenduan-review-v1';
       var YUFANG_KEY = 'yufang-quiz-v2';
       var JINENG_KEY = 'jineng-quiz-share-v1';
-      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_CARDS = 48,
-        ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_CARDS = 50,
+      var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_RECITE = 208,
+        ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_RECITE = 234,
         YUFANG_TOTAL = 397, JINENG_TOTAL = 196;
 
       function read(key) {
@@ -445,17 +445,17 @@
         var p = read(PATHO_KEY) || {};
         var pDone = countKeys(p.records);
         var pChapters = countKeys(p.visited);
-        var pCards = countKnown(p.cards);
+        var pCards = countKnown(p.recite && p.recite.log);
         setText('patho-done', '已做 ' + Math.min(pDone, PATHO_TOTAL) + ' / ' + PATHO_TOTAL + ' 题');
-        setText('patho-extra', '已看 ' + Math.min(pChapters, PATHO_CHAPTERS) + ' / ' + PATHO_CHAPTERS + ' 章 · 记住 ' + Math.min(pCards, PATHO_CARDS) + ' / ' + PATHO_CARDS + ' 张');
+        setText('patho-extra', '已看 ' + Math.min(pChapters, PATHO_CHAPTERS) + ' / ' + PATHO_CHAPTERS + ' 章 · 已背 ' + Math.min(pCards, PATHO_RECITE) + ' / ' + PATHO_RECITE + ' 张');
         setBar('patho-bar', percent(pDone, PATHO_TOTAL));
 
         var z = read(ZHENDUAN_KEY) || {};
         var zDone = countKeys(z.records);
         var zChapters = countKeys(z.visited);
-        var zCards = countKnown(z.cards);
+        var zCards = countKnown(z.recite && z.recite.log);
         setText('zhenduan-done', '已做 ' + Math.min(zDone, ZHENDUAN_TOTAL) + ' / ' + ZHENDUAN_TOTAL + ' 题');
-        setText('zhenduan-extra', '已看 ' + Math.min(zChapters, ZHENDUAN_CHAPTERS) + ' / ' + ZHENDUAN_CHAPTERS + ' 章 · 记住 ' + Math.min(zCards, ZHENDUAN_CARDS) + ' / ' + ZHENDUAN_CARDS + ' 张');
+        setText('zhenduan-extra', '已看 ' + Math.min(zChapters, ZHENDUAN_CHAPTERS) + ' / ' + ZHENDUAN_CHAPTERS + ' 章 · 已背 ' + Math.min(zCards, ZHENDUAN_RECITE) + ' / ' + ZHENDUAN_RECITE + ' 张');
         setBar('zhenduan-bar', percent(zDone, ZHENDUAN_TOTAL));
 
         var y = read(YUFANG_KEY) || {};

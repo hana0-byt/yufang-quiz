@@ -19,6 +19,41 @@
   var compareById = new Map();
   COMPARE.forEach(function (c) { compareById.set(c.id, c); });
 
+  // ---------- 背诵卡池：章节知识点 + 对比表 + 问答卡 ----------
+  // 不用再单独维护一份数据：章节精讲里的每一条、每张对比表、每张回忆卡都会变成一张背诵卡。
+  var RECITE = [];
+  CHAPTERS.forEach(function (ch) {
+    (ch.sections || []).forEach(function (sec, si) {
+      (sec.items || []).forEach(function (it, ii) {
+        RECITE.push({
+          key: 'k' + ch.i + '-' + si + '-' + ii, ch: ch.i, kind: '知识点',
+          front: sec.title + ' · ' + it.t, back: it.d
+        });
+      });
+      if (sec.bullets && sec.bullets.length) {
+        RECITE.push({
+          key: 'b' + ch.i + '-' + si, ch: ch.i, kind: '要点',
+          front: sec.title, sub: '把下面 ' + sec.bullets.length + ' 条完整说出来',
+          back: sec.bullets.join('\n')
+        });
+      }
+    });
+  });
+  COMPARE.forEach(function (c) {
+    var lines = c.rows.map(function (r) { return r[0] + '：' + r.slice(1).join(' ／ '); });
+    if (c.note) lines.push('注：' + c.note);
+    RECITE.push({
+      key: 'c' + c.id, ch: c.ch, kind: '对比表',
+      front: c.title, sub: '按「' + c.cols.join(' / ') + '」把这张表说完整',
+      back: lines.join('\n')
+    });
+  });
+  RECALL.forEach(function (r) {
+    RECITE.push({ key: 'q' + r.id, ch: r.ch, kind: '问答', front: r.q, back: r.a });
+  });
+  var reciteByKey = new Map();
+  RECITE.forEach(function (c) { reciteByKey.set(c.key, c); });
+
   var APP = document.getElementById('app');
   var KEY = 'zhenduan-review-v1';
   var VERSION = '1.0.0';
@@ -70,6 +105,7 @@
       v: 1,
       records: {},
       cards: {},
+      recite: { log: {}, session: null },
       visited: {},
       stars: [],
       daily: {},
@@ -85,7 +121,9 @@
       q = d.filter(function (id) { return byId.has(id); });
     } else if (d && typeof d === 'object') {
       (Array.isArray(d.q) ? d.q : []).forEach(function (id) { if (byId.has(id) && q.indexOf(id) < 0) q.push(id); });
-      (Array.isArray(d.c) ? d.c : []).forEach(function (id) { if (recallById.has(id) && c.indexOf(id) < 0) c.push(id); });
+      (Array.isArray(d.c) ? d.c : []).forEach(function (id) {
+        if ((recallById.has(id) || reciteByKey.has(id)) && c.indexOf(id) < 0) c.push(id);
+      });
     }
     return { q: q, c: c };
   }
@@ -117,6 +155,34 @@
       Object.keys(raw.visited).forEach(function (k) {
         if (chByI.has(Number(k)) && raw.visited[k]) s.visited[Number(k)] = Number(raw.visited[k]) || true;
       });
+    }
+    if (raw.recite && typeof raw.recite === 'object') {
+      if (raw.recite.log && typeof raw.recite.log === 'object') {
+        Object.keys(raw.recite.log).forEach(function (k) {
+          var lr = raw.recite.log[k];
+          if (!reciteByKey.has(k) || !lr || typeof lr !== 'object') return;
+          s.recite.log[k] = { seen: true, known: !!lr.known, reviews: Math.max(0, Number(lr.reviews) || 0) };
+        });
+      }
+      var rses = raw.recite.session;
+      if (rses && Array.isArray(rses.ids)) {
+        var rids = rses.ids.filter(function (k) { return reciteByKey.has(k); });
+        if (rids.length) {
+          var rorigin = (Array.isArray(rses.origin) ? rses.origin : rids).filter(function (k) { return reciteByKey.has(k); });
+          s.recite.session = {
+            ids: rids,
+            origin: rorigin.length ? rorigin : rids.slice(),
+            pos: clamp(Number(rses.pos) || 0, 0, rids.length - 1),
+            revealed: false,
+            missed: (Array.isArray(rses.missed) ? rses.missed : []).filter(function (k) { return rids.indexOf(k) >= 0; }),
+            round: Math.max(1, Number(rses.round) || 1),
+            title: String(rses.title || '背诵'),
+            ch: rses.ch != null ? Number(rses.ch) : null,
+            finished: !!rses.finished,
+            total: Math.max(1, Number(rses.total) || rorigin.length || rids.length)
+          };
+        }
+      }
     }
     if (Array.isArray(raw.stars)) {
       raw.stars.forEach(function (id) { if (byId.has(id) && s.stars.indexOf(id) < 0) s.stars.push(id); });
@@ -240,6 +306,25 @@
       if (r) { seen++; if (r.known) known++; }
     });
     return { total: total, seen: seen, known: known };
+  }
+  function reciteStats(ci) {
+    var total = 0, known = 0;
+    RECITE.forEach(function (c) {
+      if (ci != null && c.ch !== ci) return;
+      total++;
+      var l = state.recite.log[c.key];
+      if (l && l.known) known++;
+    });
+    return { total: total, known: known };
+  }
+  function reciteIds(ch) {
+    return RECITE.filter(function (c) { return ch == null || c.ch === ch; }).map(function (c) { return c.key; });
+  }
+  function reciteUnknownIds() {
+    return RECITE.filter(function (c) {
+      var l = state.recite.log[c.key];
+      return !(l && l.known);
+    }).map(function (c) { return c.key; });
   }
   function visitedCount() {
     var n = 0;
@@ -420,6 +505,63 @@
     go('#/recall');
   }
 
+  // ---------- 背诵模式 ----------
+  function startRecite(ids, title, opts) {
+    opts = opts || {};
+    ids = (ids || []).filter(function (k) { return reciteByKey.has(k); });
+    if (!ids.length) { toast('这里还没有背诵卡'); return; }
+    state.recite.session = {
+      ids: shuffle(ids),
+      origin: ids.slice(),
+      pos: 0,
+      revealed: false,
+      missed: [],
+      round: 1,
+      title: title || '背诵',
+      ch: opts.ch != null ? Number(opts.ch) : null,
+      finished: false,
+      total: ids.length
+    };
+    save();
+    go('#/recite');
+  }
+  function reciteMark(known) {
+    var s = state.recite.session; if (!s || s.finished) return;
+    var key = s.ids[s.pos]; if (!key || !s.revealed) return;
+    var l = state.recite.log[key] || { seen: false, known: false, reviews: 0 };
+    l.seen = true;
+    l.known = !!known;
+    l.reviews = (l.reviews || 0) + 1;
+    state.recite.log[key] = l;
+    addDaily('c', key);
+    if (!known && s.missed.indexOf(key) < 0) s.missed.push(key);
+    s.pos++;
+    s.revealed = false;
+    if (s.pos >= s.ids.length) {
+      if (s.missed.length) {
+        s.ids = s.missed.slice();
+        s.missed = [];
+        s.pos = 0;
+        s.round = (s.round || 1) + 1;
+      } else {
+        s.finished = true;
+        s.pos = s.ids.length - 1;
+      }
+    }
+    save();
+    render();
+  }
+  function reciteAgain() {
+    var s = state.recite.session; if (!s) return;
+    var ids = (s.origin && s.origin.length ? s.origin : s.ids).slice();
+    startRecite(ids, s.title, { ch: s.ch });
+  }
+  function reciteToHub() {
+    state.recite.session = null;
+    save();
+    go('#/recite');
+  }
+
   // ---------- 路由 ----------
   function parseHash() {
     var h = (location.hash || '#/home').replace(/^#/, '');
@@ -437,6 +579,7 @@
     var map = {
       '/home': 'home', '/learn': 'learn', '/compare': 'compare', '/quiz': 'quiz', '/summary': 'quiz',
       '/wrong': 'wrong', '/report': 'report', '/recall': 'learn', '/quick': 'home', '/search': 'search',
+      '/recite': 'recite',
       '/settings': 'settings'
     };
     var active = map[path] || '';
@@ -503,7 +646,7 @@
   function viewHome() {
     var roll = quizRollup();
     var w = wrongInfo();
-    var rc = recallStats(null);
+    var rec = reciteStats(null);
     var visited = visitedCount();
     var today = todayTotal();
     var sess = state.session;
@@ -513,18 +656,19 @@
     var hero = '<section class="hero">' +
       '<div class="hero-eyebrow">DIAGNOSTICS · FINAL REVIEW</div>' +
       '<h1>诊断学 · 期末冲刺</h1>' +
-      '<p class="hero-sub">13 章、58 页 PPT 的核心考点，按『先精讲 → 再对比 → 主动回忆 → 自测』排好了。自测题是照 PPT 编的，不是老师题库。</p>' +
+      '<p class="hero-sub">13 章、58 页 PPT 的核心考点，按『先精讲 → 再对比 → 背诵 → 自测』排好了。背诵卡把章节知识点、对比表和回忆卡放在一起，先自己说再翻面。</p>' +
       '<div class="hero-chips">' +
         '<span class="hero-chip"><b>' + visited + '</b>/' + CHAPTERS.length + ' 章已看过</span>' +
         '<span class="hero-chip">自测 <b>' + roll.done + '</b>/' + roll.total + '</span>' +
+        '<span class="hero-chip">背诵 <b>' + rec.known + '</b>/' + rec.total + '</span>' +
         '<span class="hero-chip">正确率 <b>' + (roll.done ? roll.acc : '—') + '</b>' + (roll.done ? '%' : '') + '</span>' +
         '<span class="hero-chip">今日 <b>' + today + '</b></span>' +
       '</div>' +
       '<div class="hero-actions">' +
+        '<a class="btn btn-white" href="#/recite">' + icon('book') + '开始背诵</a>' +
         (sess
-          ? '<button type="button" class="btn btn-white" data-act="resume">' + icon('play') + '继续上次：' + esc(sess.title) + '</button>'
-          : '<button type="button" class="btn btn-white" data-act="start-all">' + icon('play') + '全部随机自测</button>') +
-        '<button type="button" class="btn btn-outline" data-act="start-recall-all">' + icon('cards') + '开始主动回忆</button>' +
+          ? '<button type="button" class="btn btn-outline" data-act="resume">' + icon('play') + '继续上次：' + esc(sess.title) + '</button>'
+          : '<button type="button" class="btn btn-outline" data-act="start-all">' + icon('play') + '全部随机自测</button>') +
       '</div>' +
     '</section>';
 
@@ -536,23 +680,32 @@
         '<span>第 ' + (sess.idx + 1) + ' / ' + sess.ids.length + ' 题' + (sess.study ? ' · 看答案模式' : '') + '</span></span>' +
         '<span class="chev">' + icon('right') + '</span></button>';
     }
+    var reciteBar = '';
+    var rsess = state.recite.session;
+    if (rsess && !rsess.finished && rsess.ids && rsess.ids.length) {
+      reciteBar = '<a class="todo-bar" href="#/recite">' +
+        '<span class="tb-icon">' + icon('cards') + '</span>' +
+        '<span class="tb-main"><b>继续背诵：' + esc(rsess.title) + '</b>' +
+        '<span>第 ' + (rsess.pos + 1) + ' / ' + rsess.ids.length + ' 张 · 第 ' + (rsess.round || 1) + ' 轮</span></span>' +
+        '<span class="chev">' + icon('right') + '</span></a>';
+    }
 
     var progress = '<div class="progress-card">' +
       '<div class="stats-row">' +
         '<div class="stat"><b>' + roll.done + '</b><span>已做</span></div>' +
         '<div class="stat"><b>' + roll.good + '</b><span>做对</span></div>' +
         '<div class="stat"><b>' + w.book + '</b><span>错题本</span></div>' +
-        '<div class="stat"><b>' + rc.known + '</b><span>回忆卡记住</span></div>' +
+        '<div class="stat"><b>' + rec.known + '</b><span>背诵已记</span></div>' +
       '</div>' +
       '<div class="bar"><i style="width:' + donePct + '%"></i></div>' +
       '<div class="bar-label">' + (roll.done === 0 ? '还没开始，先看一章精讲或直接来一组自测吧' : '自测进度 ' + donePct + '% · 正确率 ' + roll.acc + '%') + '</div>' +
-      '<div class="bar-label">错题 ' + w.wrong + ' · 待巩固 ' + w.consolidating + '（连对 2 次移出）· 已掌握 ' + w.mastered + ' · 未做 ' + unseen + ' · 回忆卡 ' + rc.known + '/' + rc.total + '</div>' +
+      '<div class="bar-label">错题 ' + w.wrong + ' · 待巩固 ' + w.consolidating + '（连对 2 次移出）· 已掌握 ' + w.mastered + ' · 未做 ' + unseen + ' · 背诵卡 ' + rec.known + '/' + rec.total + '</div>' +
     '</div>';
 
     var quick = '<div class="section-title"><h2>怎么复习</h2><span>按老师的『对比 + 关键词』来</span></div>' +
       '<div class="quick-grid">' +
-        '<button type="button" class="quick-card" data-act="start-recall-all">' +
-          '<span class="qc-icon">' + icon('cards') + '</span><b>主动回忆</b><small>先自己说，再翻面 · 已记住 ' + rc.known + '/' + rc.total + ' 张</small></button>' +
+        '<a class="quick-card" href="#/recite">' +
+          '<span class="qc-icon">' + icon('book') + '</span><b>背诵模式</b><small>知识点 · 对比表 · 问答卡，' + rec.total + ' 张 · 已记住 ' + rec.known + ' 张</small></a>' +
         '<a class="quick-card" href="#/compare">' +
           '<span class="qc-icon">' + icon('compare') + '</span><b>对比速记</b><small>' + COMPARE.length + ' 组易混对比，成对记</small></a>' +
         '<a class="quick-card" href="#/quick">' +
@@ -565,11 +718,11 @@
           '<span class="qc-icon">' + icon('chart') + '</span><b>学习报告</b><small>各章正确率 · 最薄弱章节 · 近 7 天</small></a>' +
       '</div>';
 
-    var chapterList = '<div class="section-title" id="chapters"><h2>十三章 · 按章复习</h2><span>' + CHAPTERS.length + ' 章 · ' + QUIZ.length + ' 道自测题 · ' + RECALL.length + ' 张回忆卡</span></div>' +
+    var chapterList = '<div class="section-title" id="chapters"><h2>十三章 · 按章复习</h2><span>' + CHAPTERS.length + ' 章 · ' + QUIZ.length + ' 道自测题 · ' + RECITE.length + ' 张背诵卡</span></div>' +
       '<div class="chapter-list">' + CHAPTERS.map(function (ch) {
-        var st = chapterStats(ch.i), rs = recallStats(ch.i), pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+        var st = chapterStats(ch.i), rs = reciteStats(ch.i), pct = st.total ? Math.round(st.done / st.total * 100) : 0;
         var meta = '自测 ' + st.done + '/' + st.total + (st.done ? ' · 正确率 ' + st.acc + '%' : '') +
-          ' · 回忆卡 ' + rs.known + '/' + rs.total + (state.visited[ch.i] ? ' · 已看过' : '');
+          ' · 背诵 ' + rs.known + '/' + rs.total + (state.visited[ch.i] ? ' · 已看过' : '');
         return '<div class="chapter-wrap">' +
           '<a class="chapter" href="#/learn?ch=' + ch.i + '">' +
             '<span class="ch-num">' + pad2(ch.i) + '</span>' +
@@ -583,15 +736,15 @@
           '</a>' +
           '<div class="chapter-actions">' +
             '<button type="button" class="chap-btn" data-act="start-chapter-quiz" data-ch="' + ch.i + '">自测 ' + st.total + ' 题</button>' +
-            '<button type="button" class="chap-btn" data-act="start-chapter-recall" data-ch="' + ch.i + '">背诵 ' + rs.total + ' 张</button>' +
-            '<button type="button" class="chap-btn" data-act="start-chapter-study" data-ch="' + ch.i + '">看答案背题</button>' +
+            '<button type="button" class="chap-btn" data-act="recite-ch" data-ch="' + ch.i + '">背诵 ' + rs.total + ' 张</button>' +
+            '<button type="button" class="chap-btn" data-act="start-chapter-study" data-ch="' + ch.i + '">背选择题</button>' +
           '</div>' +
         '</div>';
       }).join('') + '</div>';
 
     var backup = '<div class="panel home-backup">' +
       '<h2>数据备份</h2>' +
-      '<p>做题、错题本、回忆卡和看过的章节都存在这台设备的浏览器里。换浏览器或清数据前，导出一份记录文件，之后导入就能恢复。</p>' +
+      '<p>做题、错题本、背诵记录和看过的章节都存在这台设备的浏览器里。换浏览器或清数据前，导出一份记录文件，之后导入就能恢复。</p>' +
       '<div class="backup-row">' +
         '<button type="button" class="btn ghost" data-act="export">导出记录</button>' +
         '<button type="button" class="btn ghost" data-act="import">导入记录</button>' +
@@ -599,7 +752,7 @@
     '</div>' +
     '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>';
 
-    return hero + resume + progress + quick + chapterList + backup +
+    return hero + reciteBar + resume + progress + quick + chapterList + backup +
       '<p class="home-foot">据《诊断学期末重点速记_两节课整合版_新增标注版》PPT 58 页整理 · 自测题为自编，不是老师题库/原题 · 以本班教材和老师课件为最终依据 · v' + VERSION + '</p>';
   }
 
@@ -618,7 +771,7 @@
     if (!ch) return '<div class="empty">没有章节数据</div>';
     if (!state.visited[ci]) { state.visited[ci] = Date.now(); save(); }
 
-    var st = chapterStats(ci), rs = recallStats(ci);
+    var st = chapterStats(ci), rs = reciteStats(ci);
     var prev = chByI.get(ci - 1), next = chByI.get(ci + 1);
     var head = '<div class="learn-head">' +
       '<div class="learn-meta"><span class="eyebrow">第 ' + ch.i + ' 章</span><span>' + esc(ch.pages) + '</span>' +
@@ -627,7 +780,7 @@
       '<p>' + esc(ch.intro) + '</p>' +
       '<div class="learn-actions">' +
         '<button type="button" class="btn primary" data-act="start-chapter-quiz" data-ch="' + ch.i + '">' + icon('clipboard') + '自测本章（' + st.total + ' 题）</button>' +
-        '<button type="button" class="btn" data-act="start-chapter-recall" data-ch="' + ch.i + '">' + icon('cards') + '背诵本章（' + rs.total + ' 张）</button>' +
+        '<button type="button" class="btn" data-act="recite-ch" data-ch="' + ch.i + '">' + icon('cards') + '背诵本章（' + rs.total + ' 张）</button>' +
         '<button type="button" class="btn ghost" data-act="start-chapter-study" data-ch="' + ch.i + '">看答案背题</button>' +
         '<button type="button" class="btn ghost" data-act="print">打印本章</button>' +
       '</div>' +
@@ -703,7 +856,7 @@
           '<span class="ch-meta">' + st.total + ' 题 · 已做 ' + st.done + (st.done ? ' · 正确率 ' + st.acc + '%' : '') + '</span></span></a>' +
         '<div class="quiz-ch-actions">' +
           '<button type="button" class="btn small primary" data-act="start-chapter-quiz" data-ch="' + ch.i + '">自测</button>' +
-          '<button type="button" class="btn small" data-act="start-chapter-study" data-ch="' + ch.i + '">背题</button>' +
+          '<button type="button" class="btn small" data-act="start-chapter-study" data-ch="' + ch.i + '">背选择题</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -912,6 +1065,81 @@
       '<p class="q-source">空格键：显示答案 · 之后 1 = 记住了，2 = 没记住</p>';
   }
 
+  // ---------- 背诵模式页 ----------
+  function viewRecite() {
+    var s = state.recite.session;
+    if (s && s.ids && s.ids.length && !s.finished) {
+      var card = reciteByKey.get(s.ids[s.pos]);
+      if (!card) return '<div class="empty"><h2>这张卡找不到了</h2><p>可能换过版本，回背诵首页换一组吧。</p><button type="button" class="btn primary" data-act="recite-hub">回背诵首页</button></div>';
+      var l = state.recite.log[card.key];
+      var prev = l ? (l.known ? '上次记住了' : '上次没记住') : '第一次背';
+      var ch = chByI.get(card.ch);
+      return '<div class="recall-top"><button type="button" class="p-back" data-act="recite-hub">' + icon('left') + '背诵</button>' +
+        '<div class="p-title">' + esc(s.title) + '</div><span class="recall-round">第 ' + (s.round || 1) + ' 轮</span></div>' +
+        '<div class="progress"><i style="width:' + Math.round((s.pos + (s.revealed ? 0.5 : 0)) / s.ids.length * 100) + '%"></i></div>' +
+        '<div class="p-meta"><span>第 ' + (s.pos + 1) + ' / ' + s.ids.length + ' 张' + (s.missed.length ? ' · 本轮待重来 ' + s.missed.length + ' 张' : '') + '</span><span>' + prev + '</span></div>' +
+        '<article class="recall-card">' +
+          '<div class="recall-meta"><span class="q-tag">' + esc(card.kind) + '</span><span class="q-chapter">第 ' + card.ch + ' 章 · ' + esc(ch ? ch.title : '') + '</span></div>' +
+          '<div class="recall-q">' + esc(card.front) + '</div>' +
+          '<p class="recall-hint">' + (card.sub ? esc(card.sub) : '先在心里把答案说完整，再翻面。') + '</p>' +
+          (s.revealed
+            ? '<div class="recall-a recite-a"><div class="recall-a-label">答案</div>' + esc(card.back) + '</div>'
+            : '<div class="recall-cover" aria-hidden="true"><span>答案先盖住</span></div>') +
+          (s.revealed
+            ? '<div class="recall-actions">' +
+                '<button type="button" class="btn primary" data-act="recite-known">' + icon('check') + '记住了</button>' +
+                '<button type="button" class="btn ghost" data-act="recite-missed">没记住，待会儿再来</button>' +
+              '</div>'
+            : '<div class="recall-actions"><button type="button" class="btn primary" data-act="recite-reveal">显示答案</button></div>') +
+        '</article>' +
+        '<p class="q-source">空格键：显示答案 · 之后 1 = 记住了，2 = 没记住</p>';
+    }
+    if (s && s.finished) {
+      var roundN = s.round || 1;
+      return '<div class="page-head"><span class="eyebrow">背诵模式</span><h1>' + (roundN > 1 ? '这几轮终于全记住了' : '这一组全记住了') + '</h1>' +
+        '<p>' + esc(s.title) + ' · 共 ' + s.total + ' 张 · 用了 ' + roundN + ' 轮</p></div>' +
+        '<div class="done-card"><div class="done-ring" style="--p:100"><b>✓<small>过关</small></b></div>' +
+        '<h2>这一组拿下了</h2><p>' + (roundN > 1 ? '没记住的都在后一轮再过了一遍，最后都点了『记住了』。' : '一轮就全记住了。') + '</p>' +
+        '<div class="done-stats"><div><b>' + s.total + '</b><span>本组张数</span></div><div><b>' + roundN + '</b><span>轮数</span></div><div><b>' + reciteStats(null).known + '</b><span>累计记住</span></div></div>' +
+        '<div class="done-actions"><button type="button" class="btn primary" data-act="recite-again">再背一遍</button>' +
+        '<button type="button" class="btn" data-act="recite-hub">换一组</button>' +
+        '<button type="button" class="btn ghost" data-act="to-home">返回首页</button></div></div>';
+    }
+    var st = reciteStats(null);
+    var unknown = st.total - st.known;
+    var pct = st.total ? Math.round(st.known / st.total * 100) : 0;
+    var head = '<div class="page-head"><span class="eyebrow">背诵模式</span><h1>先自己说，再翻面</h1>' +
+      '<p>章节知识点、对比表、回忆卡都放在一起背，一共 ' + st.total + ' 张。看正面在心里说完整，再点『显示答案』；没记住的会在这一轮最后再来一次，直到都点过『记住了』。</p></div>';
+    var panel = '<div class="progress-card"><div class="stats-row">' +
+      '<div class="stat"><b>' + st.total + '</b><span>背诵卡</span></div>' +
+      '<div class="stat"><b>' + st.known + '</b><span>已记住</span></div>' +
+      '<div class="stat"><b>' + unknown + '</b><span>还要过</span></div>' +
+      '<div class="stat"><b>' + pct + '%</b><span>掌握</span></div>' +
+      '</div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="bar-label">已记住按上一次背诵结果算 · 换设备前在设置里导出记录</div></div>';
+    var actions = '<div class="quiz-actions">' +
+      '<button type="button" class="btn primary" data-act="recite-all">' + icon('play') + '全部随机背诵（' + st.total + ' 张）</button>' +
+      (unknown ? '<button type="button" class="btn" data-act="recite-unknown">' + icon('target') + '只背没记住的（' + unknown + ' 张）</button>' : '') +
+      '</div>';
+    var rows = CHAPTERS.map(function (ch) {
+      var cs = reciteStats(ch.i);
+      var cpct = cs.total ? Math.round(cs.known / cs.total * 100) : 0;
+      return '<div class="quiz-ch-row">' +
+        '<a class="quiz-ch-main" href="#/learn?ch=' + ch.i + '"><span class="ch-num">' + pad2(ch.i) + '</span>' +
+          '<span class="ch-main"><span class="ch-name">' + esc(ch.title) + '</span>' +
+          '<span class="ch-bar"><i style="width:' + cpct + '%"></i></span>' +
+          '<span class="ch-meta">' + cs.total + ' 张 · 已记住 ' + cs.known + ' 张</span></span></a>' +
+        '<div class="quiz-ch-actions">' +
+          '<button type="button" class="btn small primary" data-act="recite-ch" data-ch="' + ch.i + '">背这章</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    return head + panel + actions +
+      '<div class="section-title"><h2>按章节背</h2><span>先挑最没底的一章</span></div>' +
+      '<div class="quiz-ch-list">' + rows + '</div>' +
+      '<p class="home-foot">背诵卡由章节精讲、对比表和回忆卡自动合成 · 背诵记录只存在当前浏览器</p>';
+  }
+
   // ---------- 考前速查 ----------
   function viewQuick() {
     var cards = QUICK.map(function (q) {
@@ -935,7 +1163,7 @@
 
   // ---------- 学习报告 ----------
   function viewReport() {
-    var roll = quizRollup(), w = wrongInfo(), rc = recallStats(null);
+    var roll = quizRollup(), w = wrongInfo(), rec = reciteStats(null);
     var weak = CHAPTERS.map(function (ch) { var st = chapterStats(ch.i); return { ch: ch, st: st }; })
       .filter(function (x) { return x.st.done > 0; })
       .sort(function (a, b) { return (a.st.acc - b.st.acc) || (b.st.done - a.st.done); })
@@ -951,7 +1179,7 @@
       '<div class="report-card"><span>自测正确率</span><b>' + (roll.done ? roll.acc + '%' : '—') + '</b><small>' + roll.done + ' / ' + roll.total + ' 已做</small></div>' +
       '<div class="report-card"><span>错题本</span><b>' + w.book + '</b><small>错题 ' + w.wrong + ' · 待巩固 ' + w.consolidating + '</small></div>' +
       '<div class="report-card"><span>已过章节</span><b>' + visitedCount() + '/' + CHAPTERS.length + '</b><small>翻开精讲就算看过</small></div>' +
-      '<div class="report-card"><span>主动回忆</span><b>' + rc.known + '/' + rc.total + '</b><small>已记住 / 总卡数</small></div>' +
+      '<div class="report-card"><span>背诵记住</span><b>' + rec.known + '/' + rec.total + '</b><small>已记住 / 总卡数</small></div>' +
     '</div>';
 
     var days = last7();
@@ -962,21 +1190,21 @@
       return '<div class="day-col' + (d.today ? ' today' : '') + '"><div class="day-bar"><i style="height:' + h + '%"></i></div>' +
         '<small>' + d.total + '</small><span>' + d.label + '</span></div>';
     }).join('') + '</div>' +
-    '<p class="muted small-p">做题和背回忆卡都算一次；同一天同一题/同一张卡只计一次。连续 ' + streakDays() + ' 天有学习记录。</p></div>';
+    '<p class="muted small-p">做题和背背诵卡都算一次；同一天同一题/同一张卡只计一次。连续 ' + streakDays() + ' 天有学习记录。</p></div>';
 
     var rowIdx = CHAPTERS.map(function (ch) {
-      var st = chapterStats(ch.i), rs = recallStats(ch.i);
+      var st = chapterStats(ch.i), rs = reciteStats(ch.i);
       var pct = st.total ? Math.round(st.done / st.total * 100) : 0;
       return '<a class="report-ch" href="#/learn?ch=' + ch.i + '">' +
         '<span class="ch-num">' + pad2(ch.i) + '</span>' +
         '<span class="report-ch-main"><b>' + esc(ch.title) + '</b>' +
           '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>' +
           '<small>自测 ' + st.done + '/' + st.total + (st.done ? ' · 正确率 ' + st.acc + '%' : '') +
-          ' · 回忆卡 ' + rs.known + '/' + rs.total + (state.visited[ch.i] ? ' · 已看过' : '') + '</small></span></a>';
+          ' · 背诵 ' + rs.known + '/' + rs.total + (state.visited[ch.i] ? ' · 已看过' : '') + '</small></span></a>';
     }).join('');
 
     return '<div class="page-head"><span class="eyebrow">学习报告</span><h1>看哪里该回头补</h1>' +
-      '<p>正确率按每题最近一次作答计算；背题和回忆卡不计入自测正确率。报告只存储在当前浏览器。</p></div>' +
+      '<p>正确率按每题最近一次作答计算；背选择题和背诵卡不计入自测正确率。报告只存储在当前浏览器。</p></div>' +
       overview +
       '<div class="report-panel"><h2>最该回头看的章节</h2>' + weakHtml + '</div>' +
       bars +
@@ -1102,13 +1330,13 @@
         '<div class="seg" role="group" aria-label="字号">' + seg('font', 'standard', ft, '标准') + seg('font', 'large', ft, '大') + '</div></div>' +
       '</div>' +
       '<div class="panel settings-panel"><h2>数据</h2>' +
-        '<p>做题、错题本、回忆卡和看过的章节都只存在当前浏览器。换设备或清浏览器数据前，先导出。</p>' +
+      '<p>做题、错题本、背诵记录和看过的章节都只存在当前浏览器。换设备或清浏览器数据前，先导出。</p>' +
         '<div class="backup-row"><button type="button" class="btn" data-act="export">导出记录</button>' +
         '<button type="button" class="btn ghost" data-act="import">导入记录</button></div>' +
         '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>' +
       '</div>' +
       '<div class="panel settings-panel about"><h2>关于这份材料</h2>' +
-        '<p>知识点按《诊断学期末重点速记_两节课整合版_新增标注版》PPT 58 页整理，章节按症状学、一般检查、心肺腹查体和临床沟通重新组织；自测题和回忆卡是照 PPT 编写的，<b>不是老师题库或原题</b>。PPT 中标注录音转写校正、课堂口径的地方，网站保留了提醒，考试请以本班教材和老师课件为最终依据。</p>' +
+      '<p>知识点按《诊断学期末重点速记_两节课整合版_新增标注版》PPT 58 页整理，章节按症状学、一般检查、心肺腹查体和临床沟通重新组织；自测题和背诵卡是照 PPT 编写的，<b>不是老师题库或原题</b>。背诵模式把每一条章节知识点、每张对比表和回忆卡自动合成卡片，先自己说再翻面。PPT 中标注录音转写校正、课堂口径的地方，网站保留了提醒，考试请以本班教材和老师课件为最终依据。</p>' +
         '<p class="muted">版本 v' + VERSION + ' · 单文件离线版 · 进度保存在 localStorage</p>' +
       '</div>';
   }
@@ -1118,6 +1346,7 @@
     var data = {
       app: 'zhenduan-review', version: VERSION, exportedAt: new Date().toISOString(),
       records: state.records, cards: state.cards, visited: state.visited, stars: state.stars,
+      recite: { log: state.recite.log },
       daily: state.daily, settings: state.settings, lastGroup: state.lastGroup
     };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1137,11 +1366,11 @@
       try {
         var raw = JSON.parse(String(reader.result || ''));
         if (!raw || typeof raw !== 'object') throw new Error('bad file');
-        if (!window.confirm('导入会覆盖当前全部做题、错题本、回忆卡和看过的章节（外观设置保留文件里的）。确定继续？')) return;
+        if (!window.confirm('导入会覆盖当前全部做题、错题本、背诵记录和看过的章节（外观设置保留文件里的）。确定继续？')) return;
         var keep = state.settings;
         var s = normalizeState(raw);
         if (!raw.settings) s.settings = keep;
-        s.session = null; s.recall = null;
+        s.session = null; s.recall = null; s.recite.session = null;
         state = s;
         save(); applySettings(); render();
         toast('记录已导入');
@@ -1152,7 +1381,7 @@
     reader.readAsText(file, 'utf-8');
   }
   function resetProgress() {
-    if (!window.confirm('确定清空全部做题记录、错题本、收藏、回忆卡和看过的章节吗？这个操作不能撤销。')) return;
+    if (!window.confirm('确定清空全部做题记录、错题本、收藏、背诵记录和看过的章节吗？这个操作不能撤销。')) return;
     var keep = state.settings;
     state = defaultState();
     state.settings = keep;
@@ -1214,6 +1443,7 @@
       case '/summary': html = viewSummary(); title = '本组小结 · 诊断学'; break;
       case '/wrong': html = viewWrong(route.params); title = '错题本 · 诊断学'; break;
       case '/recall': html = viewRecall(); title = '主动回忆 · 诊断学'; break;
+      case '/recite': html = viewRecite(); title = '背诵 · 诊断学'; break;
       case '/quick': html = viewQuick(); title = '考前速查 · 诊断学'; break;
       case '/report': html = viewReport(); title = '学习报告 · 诊断学'; break;
       case '/search': html = viewSearch(); title = '搜索 · 诊断学'; break;
@@ -1225,7 +1455,8 @@
     document.body.dataset.view = route.path.slice(1);
     document.body.classList.toggle('focus-mode',
       (route.path === '/quiz' && !!state.session) ||
-      (route.path === '/recall' && !!state.recall && !state.recall.finished));
+      (route.path === '/recall' && !!state.recall && !state.recall.finished) ||
+      (route.path === '/recite' && !!state.recite.session && !state.recite.session.finished));
     APP.innerHTML = html;
     setActiveNav(route.path);
     afterRender(route);
@@ -1330,6 +1561,23 @@
       case 'recall-known': recallMark(true); break;
       case 'recall-missed': recallMark(false); break;
       case 'recall-retry': recallRetry(); break;
+      case 'recite-all': startRecite(reciteIds(null), '全部背诵卡', {}); break;
+      case 'recite-unknown': startRecite(reciteUnknownIds(), '没记住的背诵卡', {}); break;
+      case 'recite-ch': {
+        var rch = Number(ds.ch);
+        var rchObj = chByI.get(rch);
+        if (!rchObj) break;
+        startRecite(reciteIds(rch), '第 ' + rch + ' 章 · ' + rchObj.tab + ' · 背诵', { ch: rch });
+        break;
+      }
+      case 'recite-reveal': {
+        var rs1 = state.recite.session; if (!rs1 || rs1.finished) break;
+        rs1.revealed = true; save(); render(); break;
+      }
+      case 'recite-known': reciteMark(true); break;
+      case 'recite-missed': reciteMark(false); break;
+      case 'recite-again': reciteAgain(); break;
+      case 'recite-hub': reciteToHub(); break;
       case 'theme': state.settings.theme = ds.val; save(); applySettings(); render(); break;
       case 'font': state.settings.font = ds.val; save(); applySettings(); render(); break;
       case 'export': exportState(); break;
@@ -1360,6 +1608,18 @@
       }
       if (e.key === 'ArrowLeft') { if (s.idx > 0) { s.idx--; save(); render(); } e.preventDefault(); return; }
       if (e.key === 'ArrowRight') { if (s.idx >= s.ids.length - 1) finishSession(); else { s.idx++; save(); render(); window.scrollTo(0, 0); } e.preventDefault(); return; }
+    } else if (route.path === '/recite' && state.recite.session && !state.recite.session.finished) {
+      var rsc = state.recite.session;
+      var onReciteControl = e.target && e.target.closest && e.target.closest('button, a');
+      if ((e.key === ' ' || e.key === 'Enter') && !onReciteControl) {
+        e.preventDefault();
+        if (!rsc.revealed) { rsc.revealed = true; save(); render(); }
+        return;
+      }
+      if (rsc.revealed && (e.key === '1' || e.key === '2')) {
+        e.preventDefault();
+        reciteMark(e.key === '1');
+      }
     } else if (route.path === '/recall' && state.recall && !state.recall.finished) {
       var onControl = e.target && e.target.closest && e.target.closest('button, a');
       if ((e.key === ' ' || e.key === 'Enter') && !onControl) {
