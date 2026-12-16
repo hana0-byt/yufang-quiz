@@ -118,11 +118,19 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   color: var(--muted); transition: background .15s, color .15s;
 }
 .icon-btn:hover { background: var(--chip); color: var(--ink); }
+.hub-back-link {
+  display: inline-flex; align-items: center; flex: none; white-space: nowrap;
+  min-height: 34px; padding: 6px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; color: var(--brand);
+  background: var(--brand-soft); border: 1px solid transparent;
+  transition: background .15s, color .15s;
+}
+.hub-back-link:hover { background: var(--brand); color: var(--brand-ink); }
 
 /* 底部导航（手机） */
 .tabbar {
   display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
@@ -827,4 +835,63 @@ body[data-anno="on"] .update-bar { bottom: 96px; }
   body[data-anno="on"] .app { padding-bottom: 140px; }
   body[data-anno="on"] .toast,
   body[data-anno="on"] .update-bar { bottom: 148px; }
+}
+
+/* ---------- 知识点背诵 ---------- */
+.chap-know {
+  padding: 5px 12px; border-radius: 99px; min-height: 30px;
+  background: var(--brand); color: #fff; font-size: 12px; font-weight: 700;
+}
+.chap-know:hover { background: var(--brand-2); }
+.know-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.know-actions .hint { font-size: 12.5px; color: var(--muted); }
+.know-note {
+  display: flex; gap: 8px; align-items: flex-start; margin: 12px 0;
+  padding: 10px 13px; border-radius: 13px; background: var(--warn-soft, #fbf4e3);
+  color: var(--ink); font-size: 12.5px; line-height: 1.75;
+}
+.know-note b { flex: none; color: var(--warn, #8c5e12); }
+.know-chapter-list { display: flex; flex-direction: column; gap: 9px; }
+.know-chapter-wrap { display: flex; flex-direction: column; gap: 5px; }
+.know-read { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--ok); }
+.know-sections { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
+.know-section-head { display: flex; align-items: baseline; gap: 8px; margin: 2px 2px 9px; }
+.know-section-head h2 { font-size: 16px; letter-spacing: .2px; }
+.know-section-head span { font-size: 11.5px; color: var(--muted); }
+.know-points { display: flex; flex-direction: column; gap: 8px; }
+.know-point {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: 13px 15px; transition: border-color .15s, background .15s;
+}
+.know-point.masked { cursor: pointer; background: var(--surface-2); }
+.know-point.masked:hover { border-color: var(--brand); }
+.know-point-head { display: flex; align-items: flex-start; gap: 9px; }
+.know-point-num {
+  flex: none; margin-top: 2px; font-size: 12px; font-weight: 800;
+  color: var(--brand); font-variant-numeric: tabular-nums; min-width: 22px;
+}
+.know-point-t { font-size: 14.5px; font-weight: 700; line-height: 1.65; flex: 1; }
+.know-point-d {
+  margin: 6px 0 0 31px; font-size: 13.5px; line-height: 1.9;
+  white-space: pre-line; overflow-wrap: anywhere; transition: filter .18s, opacity .18s;
+}
+.know-point.masked .know-point-d {
+  filter: blur(6px); opacity: .38; user-select: none; -webkit-user-select: none;
+}
+.know-point-q { margin: 7px 0 0 31px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+.know-point.masked .know-point-q { opacity: .25; }
+.know-mask-hint { font-size: 12px; color: var(--brand); margin-left: 4px; }
+.know-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 22px 0 4px; padding: 16px 18px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
+}
+.know-foot b { display: block; font-size: 15px; }
+.know-foot span { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.know-nav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+@media (max-width: 620px) {
+  .know-point { padding: 12px 13px; }
+  .know-point-d, .know-point-q { margin-left: 0; }
+  .know-foot { align-items: flex-start; flex-direction: column; }
+  .know-foot .btn { width: 100%; }
 }

@@ -7,6 +7,12 @@
   var CHAPTERS = window.QUIZ_CHAPTERS || [];
   var META = window.QUIZ_META || { version: '1.0.0', updatedAt: '' };
   var LEGACY = window.QUIZ_LEGACY_MAP || {};
+  var KNOW = window.YUFANG_KNOWLEDGE || { chapters: [] };
+  var KNOW_BY_CI = {};
+  (KNOW.chapters || []).forEach(function (c) { KNOW_BY_CI[Number(c.ci)] = c; });
+  var knowMasked = false;
+  var knowOpen = {};
+  var knowCurrentCi = null;
   var byId = new Map(DATA.map(function (q) { return [q.id, q]; }));
   var APP = document.getElementById('app');
   var KEY = 'yufang-quiz-v2';
@@ -56,6 +62,7 @@
   var ICONS = {
     shuffle: '<path d="M3 7h3.5c4 0 5 10 9 10H20"/><path d="M3 17h3.5c1.6 0 2.7-1.5 3.6-3.2M13.4 8.2C14.4 7.4 15.5 7 16.8 7H20"/><path d="m17.5 4.5 2.5 2.5-2.5 2.5M17.5 14.5l2.5 2.5-2.5 2.5"/>',
     clipboard: '<path d="M9 4h6a1 1 0 0 1 1 1v1h1.5A1.5 1.5 0 0 1 19 7.5v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-12A1.5 1.5 0 0 1 6.5 6H8V5a1 1 0 0 1 1-1Z"/><path d="M9 12h6M9 16h4"/>',
+    book: '<path d="M4 5.5c3-1 5.5-.8 8 1 2.5-1.8 5-2 8-1V19c-3-1-5.5-.8-8 1-2.5-1.8-5-2-8-1V5.5Z"/><path d="M12 6.5V20"/>',
     bookmark: '<path d="M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-4L5.5 20V5.5a1 1 0 0 1 1-1Z"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     play: '<path d="M8 5.5v13l11-6.5-11-6.5Z"/>',
@@ -80,6 +87,7 @@
     return {
       v: 2,
       records: {},        // id -> {sel, correct, streak, inWrong, mastered}（最近一次作答）
+      knowledge: {},      // 章节号 -> 背完时间戳
       session: null,      // 进行中的练习
       random: {},         // {all:{ids,idx}} 随机顺序与断点
       chapters: {},       // {章节名|all:{idx,filter,title}}
@@ -254,6 +262,16 @@
       s.stars = raw.stars.map(mapId).filter(Boolean).filter(function (id, i, arr) { return arr.indexOf(id) === i; });
     }
 
+    // 知识点背诵记录
+    if (raw.knowledge && typeof raw.knowledge === 'object') {
+      Object.keys(raw.knowledge).forEach(function (k) {
+        var ci = Number(k);
+        if (CHAPTERS.some(function (c) { return c.i === ci; }) && raw.knowledge[k]) {
+          s.knowledge[ci] = Number(raw.knowledge[k]) || true;
+        }
+      });
+    }
+
     // 批注与知识点笔记
     if (raw.anno && typeof raw.anno === 'object') {
       function cleanStrokes(list) {
@@ -367,6 +385,23 @@
       return { ci: ch.i, name: ch.name, title: ch.title, total: total, done: done, good: good, acc: done ? Math.round(good / done * 100) : null };
     });
   }
+  function knowChapterData(ci) { return KNOW_BY_CI[Number(ci)] || null; }
+  function knowSectionCount(kc) { return kc ? (kc.sections || []).length : 0; }
+  function knowPointCount(ci) {
+    var kc = knowChapterData(ci), n = 0;
+    if (kc) (kc.sections || []).forEach(function (s) { n += (s.points || []).length; });
+    return n;
+  }
+  function knowTotalPoints() {
+    var n = 0;
+    CHAPTERS.forEach(function (c) { n += knowPointCount(c.i); });
+    return n;
+  }
+  function knowReadCount() {
+    var n = 0;
+    CHAPTERS.forEach(function (c) { if (state.knowledge[c.i]) n++; });
+    return n;
+  }
   function markDaily(id) {
     var k = todayKey();
     if (!Array.isArray(state.daily[k])) state.daily[k] = [];
@@ -424,6 +459,11 @@
     var h = location.hash || '#/home';
     return h.replace(/^#/, '').split('?')[0] || '/home';
   }
+  function hashParam(name) {
+    var i = (location.hash || '').indexOf('?');
+    if (i < 0) return null;
+    try { return new URLSearchParams(location.hash.slice(i + 1)).get(name); } catch (e) { return null; }
+  }
   function go(hash) {
     if (location.hash === hash) { render(); window.scrollTo(0, 0); }
     else location.hash = hash;
@@ -432,7 +472,8 @@
     var map = {
       '/home': 'home', '/practice': 'home', '/summary': 'home',
       '/wrong': 'wrong', '/starred': 'wrong', '/report': 'stats', '/stats': 'stats',
-      '/exam': 'exam', '/exam/result': 'exam', '/settings': 'settings', '/search': 'search'
+      '/exam': 'exam', '/exam/result': 'exam', '/settings': 'settings', '/search': 'search',
+      '/knowledge': 'knowledge'
     };
     var active = map[path] || '';
     Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) {
@@ -1005,6 +1046,113 @@
     toast('已清空手写内容');
   }
 
+  // ---------- 知识点背诵 ----------
+  function chapterByCi(ci) {
+    for (var i = 0; i < CHAPTERS.length; i++) if (CHAPTERS[i].i === ci) return CHAPTERS[i];
+    return null;
+  }
+  function viewKnowledge() {
+    var ci = Number(hashParam('ch'));
+    if (ci && chapterByCi(ci)) return viewKnowledgeChapter(ci);
+    return viewKnowledgeHub();
+  }
+  function viewKnowledgeHub() {
+    var readN = knowReadCount();
+    var totalPts = knowTotalPoints();
+    var next = null;
+    CHAPTERS.forEach(function (c) { if (!next && !state.knowledge[c.i]) next = c; });
+    var head = '<div class="page-head"><span class="eyebrow">知识点</span><h1>先把知识点背一遍，再去做题</h1>' +
+      '<p>这里把 ' + DATA.length + ' 道题涉及的考点按 ' + CHAPTERS.length + ' 章分列出来，共 ' + totalPts + ' 个知识点，每一条都标了对应题号。先遮住内容自己背一遍，再点「背完这章，去刷题」做对应的章节题。</p></div>';
+    var panel = '<div class="progress-card">' +
+      '<div class="stats-row">' +
+        '<div class="stat"><b>' + CHAPTERS.length + '</b><span>章节</span></div>' +
+        '<div class="stat"><b>' + totalPts + '</b><span>知识点</span></div>' +
+        '<div class="stat"><b>' + readN + '</b><span>已背章节</span></div>' +
+        '<div class="stat"><b>' + (CHAPTERS.length - readN) + '</b><span>待背章节</span></div>' +
+      '</div>' +
+      '<div class="bar"><i style="width:' + (CHAPTERS.length ? Math.round(readN / CHAPTERS.length * 100) : 0) + '%"></i></div>' +
+      '<div class="bar-label">' + (readN ? '已背 ' + readN + '/' + CHAPTERS.length + ' 章 · 背诵记录只存在当前浏览器' : '点一章开始，背完点「背完这章，去刷题」会记为已背') + '</div>' +
+    '</div>';
+    var actions = '<div class="know-actions">' +
+      (next
+        ? '<button type="button" class="btn primary" data-act="know-chapter" data-ci="' + next.i + '">' + icon('book') + '从「' + esc(next.title) + '」开始背</button>'
+        : '<span class="hint">' + CHAPTERS.length + ' 章都标记背完了，可以再背一遍巩固。</span>') +
+      '<a class="btn ghost" href="#/home">去刷题</a>' +
+    '</div>';
+    var rows = CHAPTERS.map(function (ch) {
+      var kc = knowChapterData(ch.i);
+      var pts = knowPointCount(ch.i);
+      var qn = DATA.filter(function (q) { return q.ci === ch.i; }).length;
+      var done = !!state.knowledge[ch.i];
+      return '<div class="know-chapter-wrap">' +
+        '<button type="button" class="chapter" data-act="know-chapter" data-ci="' + ch.i + '">' +
+          '<span class="ch-num">' + pad2(ch.i) + '</span>' +
+          '<span class="ch-main">' +
+            '<span class="ch-name">' + esc(ch.title) + '<span class="know-read">' + (done ? '✓ 已背' : '') + '</span></span>' +
+            '<span class="ch-sub">' + pts + ' 个知识点 · 对应本章 ' + qn + ' 题' + (kc ? '' : ' · 暂未整理') + '</span>' +
+            '<span class="ch-bar"><i style="width:' + (done ? 100 : 0) + '%"></i></span>' +
+          '</span>' +
+          '<span class="ch-chev">' + icon('right') + '</span>' +
+        '</button>' +
+      '</div>';
+    }).join('');
+    return head + panel + actions +
+      '<div class="section-title"><h2>' + CHAPTERS.length + ' 章 · 按章背</h2><span>先挑最没底的一章</span></div>' +
+      '<div class="know-chapter-list">' + rows + '</div>' +
+      '<p class="home-foot">知识点据《预防医学-习题(1).pdf》' + DATA.length + ' 道题整理 · 每条标了对应题号 · 以本班教材和老师课件为准</p>';
+  }
+  function viewKnowledgeChapter(ci) {
+    var ch = chapterByCi(ci);
+    var kc = knowChapterData(ci);
+    if (!ch) return '<div class="empty"><b>没有这一章</b><p>回知识点列表重选一章吧。</p><a class="btn primary" href="#/knowledge">回知识点列表</a></div>';
+    if (!kc) return '<div class="empty"><b>这章知识点还没整理好</b><p>' + esc(ch.title) + ' 暂时只有题目，可以先去刷题。</p><a class="btn primary" href="#/knowledge">回知识点列表</a></div>';
+    if (knowCurrentCi !== ci) { knowCurrentCi = ci; knowOpen = {}; }
+    var qn = DATA.filter(function (q) { return q.ci === ci; }).length;
+    var pts = knowPointCount(ci);
+    var idx = 0;
+    CHAPTERS.forEach(function (c, i) { if (c.i === ci) idx = i; });
+    var prev = CHAPTERS[idx - 1] || null, nextCh = CHAPTERS[idx + 1] || null;
+    var no = 0;
+    var sections = (kc.sections || []).map(function (sec, si) {
+      var points = (sec.points || []).map(function (p, pi) {
+        no++;
+        var key = ci + '-' + si + '-' + pi;
+        var masked = knowMasked && !knowOpen[key];
+        return '<div class="know-point' + (masked ? ' masked' : '') + '"' +
+            (knowMasked ? ' data-act="know-point" data-key="' + key + '" role="button" tabindex="0"' : '') + '>' +
+          '<div class="know-point-head"><span class="know-point-num">' + pad2(no) + '</span>' +
+            '<div class="know-point-t">' + esc(p.t) + '</div></div>' +
+          '<div class="know-point-d">' + esc(p.d) + '</div>' +
+          ((p.q && p.q.length) ? '<div class="know-point-q">对应题：' + esc(p.q.join(' · ')) + '</div>' : '') +
+        '</div>';
+      }).join('');
+      return '<section class="know-section">' +
+        '<div class="know-section-head"><h2>' + pad2(si + 1) + ' · ' + esc(sec.title) + '</h2><span>' + (sec.points || []).length + ' 个知识点</span></div>' +
+        '<div class="know-points">' + points + '</div>' +
+      '</section>';
+    }).join('');
+    var done = !!state.knowledge[ci];
+    var head = '<div class="page-head"><span class="eyebrow">知识点 · ' + esc(ch.name) + (done ? ' · 已背' : '') + '</span>' +
+      '<h1>' + esc(ch.title) + '</h1>' +
+      '<p>' + esc(ch.name) + ' · 本章 ' + pts + ' 个知识点，对应 ' + qn + ' 道习题。先看一遍，或点「遮住内容，自己先背」；背完点「去刷题」做这一章的题。</p></div>';
+    var actions = '<div class="know-actions">' +
+      '<button type="button" class="btn ' + (knowMasked ? 'soft' : 'ghost') + '" data-act="know-mask">' + (knowMasked ? '显示全部内容' : '遮住内容，自己先背') + '</button>' +
+      (knowMasked ? '<span class="know-mask-hint">点任意一条看答案</span>' : '') +
+      '<a class="btn ghost" href="#/knowledge">换一章</a>' +
+      '<button type="button" class="btn primary" data-act="know-to-quiz" data-ci="' + ci + '" data-name="' + esc(ch.name) + '">背完这章，去刷题（' + qn + ' 题）</button>' +
+    '</div>';
+    var note = kc.note ? '<div class="know-note"><b>口径提示</b><span>' + esc(kc.note) + '</span></div>' : '';
+    var foot = '<div class="know-foot"><div><b>准备好了就去做题</b><span>会先标记这章知识点已背，然后进入本章练习（共 ' + qn + ' 题，接着上次的断点）。</span></div>' +
+      '<button type="button" class="btn primary" data-act="know-to-quiz" data-ci="' + ci + '" data-name="' + esc(ch.name) + '">背完了，去刷本章题</button></div>';
+    var nav = '<div class="know-nav">' +
+      (prev ? '<a class="btn ghost small" href="#/knowledge?ch=' + prev.i + '">← ' + esc(prev.title) + '</a>' : '<span></span>') +
+      (nextCh ? '<a class="btn ghost small" href="#/knowledge?ch=' + nextCh.i + '">' + esc(nextCh.title) + ' →</a>' : '<span></span>') +
+    '</div>';
+    return head + actions + note +
+      '<div class="know-sections">' + sections + '</div>' + foot + nav +
+      '<p class="home-foot">知识点据本章 ' + qn + ' 道题整理 · 对应题号可回查题目解析 · 以本班教材和老师课件为准</p>';
+  }
+
   // ---------- 首页 ----------
   function examSubText() {
     var e = state.examActive;
@@ -1034,6 +1182,8 @@
     var wrongLabel = '只刷错题（' + wc.book + (wc.consolidating ? '，含待巩固 ' + wc.consolidating : '') + '）';
     var unseenLabel = unseenN ? ('还剩 ' + unseenN + ' 题') : '未做过的都刷完了';
     var unseenDisabled = unseenN === 0 && !(unseenSaved && unseenSaved.ids && unseenSaved.ids.length);
+    var knowDone = knowReadCount();
+    var knowTotalPts = knowTotalPoints();
 
     var hero = '<section class="hero">' +
       '<div class="hero-eyebrow">Preventive Medicine</div>' +
@@ -1041,11 +1191,13 @@
       '<p class="hero-sub">共 ' + total + ' 题，按《预防医学》习题集章节整理。点选项直接判分，答完就能看解析；错题自动进错题本，连对 2 次移出。</p>' +
       '<div class="hero-chips">' +
         '<span class="hero-chip"><b>' + done + '</b>/' + total + ' 已做</span>' +
+        '<span class="hero-chip">知识点 <b>' + knowDone + '</b>/' + CHAPTERS.length + ' 章已背</span>' +
         '<span class="hero-chip">正确率 <b>' + (done ? Math.round(good / done * 100) : '—') + '</b>' + (done ? '%' : '') + '</span>' +
         '<span class="hero-chip">今日 <b>' + todayCount() + '</b> 题</span>' +
       '</div>' +
       '<div class="hero-actions">' +
-        '<button type="button" class="btn btn-white" data-act="random">' + esc(randomLabel) + '</button>' +
+        '<a class="btn btn-white" href="#/knowledge">' + icon('book') + '先背知识点，再刷题</a>' +
+        '<button type="button" class="btn btn-outline" data-act="random">' + esc(randomLabel) + '</button>' +
         '<button type="button" class="btn btn-outline" data-act="wrong-practice"' + (wc.book ? '' : ' disabled') + '>' + esc(wrongLabel) + '</button>' +
         (saved ? '<button type="button" class="btn btn-outline" data-act="reshuffle">重新随机（换个顺序从头刷）</button>' : '') +
       '</div>' +
@@ -1075,6 +1227,8 @@
 
     var quick = '<div class="section-title"><h2>快捷入口</h2></div>' +
       '<div class="quick-grid">' +
+        '<a class="quick-card" href="#/knowledge">' +
+          '<span class="qc-icon">' + icon('book') + '</span><b>知识点背诵</b><small>' + CHAPTERS.length + ' 章 · ' + knowTotalPts + ' 个知识点，先背再做本章题</small></a>' +
         '<a class="quick-card" href="#/exam" id="exam-card">' +
           '<span class="qc-icon">' + icon('clipboard') + '</span><b>模拟考试</b><small id="exam-sub">' + esc(examSubText()) + '</small></a>' +
         '<a class="quick-card" href="#/report">' +
@@ -1109,6 +1263,7 @@
           '<span class="ch-chev">' + icon('right') + '</span>' +
         '</button>' +
         '<div class="chapter-actions">' +
+          '<button type="button" class="chap-know" data-act="know-chapter" data-ci="' + ch.i + '">背知识点</button>' +
           '<button type="button" class="chap-study" data-act="study-chapter" data-name="' + esc(ch.name) + '" title="直接看答案和解析，背完可以一键开始刷这一组">背题这一章</button>' +
           (savedIdx != null
             ? '<button type="button" class="chap-restart" data-act="chapter-restart" data-name="' + esc(ch.name) + '">重新开始本章</button>'
@@ -1117,7 +1272,7 @@
       '</div>';
     }).join('');
 
-    var chapters = '<div class="section-title" id="chapters"><h2>按章节刷</h2><span>' + CHAPTERS.length + ' 章 · ' + total + ' 题</span></div>' +
+    var chapters = '<div class="section-title" id="chapters"><h2>按章节刷</h2><span>' + CHAPTERS.length + ' 章 · ' + total + ' 题 · 每章可先背知识点</span></div>' +
       '<div class="chapter-list">' + chapHtml + '</div>';
 
     var backup = '<div class="panel home-backup">' +
@@ -1841,11 +1996,11 @@
       '</div>' +
       '<div class="panel">' +
         '<h2>数据</h2>' +
-        '<div class="setting-row"><div class="sr-main"><b>导出记录</b><span>做题进度、错题本、收藏、随机顺序和考试成绩</span></div>' +
+        '<div class="setting-row"><div class="sr-main"><b>导出记录</b><span>做题进度、错题本、收藏、随机顺序、考试成绩和知识点背诵记录</span></div>' +
           '<button type="button" class="btn small ghost" data-act="export">导出</button></div>' +
         '<div class="setting-row"><div class="sr-main"><b>导入记录</b><span>支持旧版刷题页面导出的记录文件</span></div>' +
           '<button type="button" class="btn small ghost" data-act="import">导入</button></div>' +
-        '<div class="setting-row"><div class="sr-main"><b>重置全部进度</b><span>清空记录、错题本、考试、收藏和设置</span></div>' +
+        '<div class="setting-row"><div class="sr-main"><b>重置全部进度</b><span>清空记录、错题本、考试、收藏、知识点背诵和设置</span></div>' +
           '<button type="button" class="btn small danger" data-act="reset">重置</button></div>' +
       '</div>' +
       '<div class="panel about">' +
@@ -1906,7 +2061,7 @@
     input.click();
   }
   function resetAll() {
-    if (!window.confirm('会清空所有做题记录、错题本、随机顺序、模拟考试成绩、收藏和设置，确定吗？此操作不能撤销——想留底先点「导出记录」。')) return;
+    if (!window.confirm('会清空所有做题记录、错题本、随机顺序、模拟考试成绩、收藏、知识点背诵记录和设置，确定吗？此操作不能撤销——想留底先点「导出记录」。')) return;
     cancelAutoNext();
     state = defaultState();
     annoUndo = {};
@@ -1972,6 +2127,8 @@
     var html = '';
     if (path === '/home' || path === '/') {
       html = viewHome(); view = 'home';
+    } else if (path === '/knowledge') {
+      html = viewKnowledge(); view = 'knowledge';
     } else if (path === '/practice') {
       if (!state.session || !state.session.ids.length) { location.replace('#/home'); return; }
       html = viewPractice(); view = 'practice';
@@ -2025,6 +2182,16 @@
     var path = currentPath();
     var key = e.key.toLowerCase();
 
+    if (path === '/knowledge' && (e.key === ' ' || e.key === 'Enter')) {
+      var kp = e.target && e.target.closest ? e.target.closest('[data-act="know-point"]') : null;
+      if (kp) {
+        e.preventDefault();
+        var kk = kp.getAttribute('data-key');
+        if (kk) { if (knowOpen[kk]) delete knowOpen[kk]; else knowOpen[kk] = true; render(); }
+      }
+      return;
+    }
+
     if (path === '/practice') {
       var s = state.session;
       if (!s) return;
@@ -2069,6 +2236,32 @@
       case 'unseen': doUnseen(); break;
       case 'resume': go('#/practice'); break;
       case 'chapter': startChapterByName(el.dataset.name); break;
+      case 'know-chapter':
+        knowCurrentCi = Number(el.dataset.ci);
+        knowMasked = false;
+        knowOpen = {};
+        go('#/knowledge?ch=' + el.dataset.ci);
+        break;
+      case 'know-mask':
+        knowMasked = !knowMasked;
+        knowOpen = {};
+        render();
+        break;
+      case 'know-point': {
+        if (!knowMasked) break;
+        var kk = el.getAttribute('data-key');
+        if (!kk) break;
+        if (knowOpen[kk]) delete knowOpen[kk]; else knowOpen[kk] = true;
+        render();
+        break;
+      }
+      case 'know-to-quiz': {
+        var kci = Number(el.dataset.ci);
+        if (kci) { state.knowledge[kci] = Date.now(); save(); }
+        startChapterByName(el.dataset.name);
+        setTimeout(function () { toast('这章知识点已记为背完，开始刷题'); }, 120);
+        break;
+      }
       case 'chapter-restart': restartChapter(el.dataset.name); break;
       case 'study-chapter': startStudyChapterByName(el.dataset.name); break;
       case 'mode-quiz': setStudyMode(false); break;
@@ -2187,6 +2380,10 @@
 
   // ---------- 启动 ----------
   function init() {
+    if (location.protocol === 'file:') {
+      var hubBack = document.querySelector('.hub-back-link');
+      if (hubBack) hubBack.setAttribute('href', 'https://hana0-byt.github.io/yufang-quiz/');
+    }
     applySettings();
     bindEvents();
     if (state.examActive && state.examActive.deadline && Date.now() >= state.examActive.deadline) {

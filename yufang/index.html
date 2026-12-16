@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e7c74">
-  <meta name="description" content="预防医学选择题刷题网站：397 道题，按教材章节整理，支持章节练习、随机练习、错题本和模拟考试。">
+  <meta name="description" content="预防医学选择题刷题网站：397 道题，按教材章节整理，配 19 章知识点背诵、章节练习、随机练习、错题本和模拟考试。">
   <title>预防医学刷题</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -14,12 +14,14 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
+      <a class="hub-back-link" href="../" title="返回学习站" aria-label="返回学习站">← 学习站</a>
       <a class="brand" href="#/home" aria-label="返回首页">
         <span class="brand-mark" aria-hidden="true">医</span>
         <span class="brand-text">预防医学<small>刷题</small></span>
       </a>
       <nav class="nav" aria-label="主导航">
         <a href="#/home" data-nav="home">首页</a>
+        <a href="#/knowledge" data-nav="knowledge">知识点</a>
         <a href="#/wrong" data-nav="wrong">错题本</a>
         <a href="#/exam" data-nav="exam">模拟考试</a>
         <a href="#/stats" data-nav="stats">统计</a>
@@ -37,6 +39,10 @@
     <a href="#/home" data-nav="home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
       <span>首页</span>
+    </a>
+    <a href="#/knowledge" data-nav="knowledge">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.8 8 1 2.5-1.8 5-2 8-1V19c-3-1-5.5-.8-8 1-2.5-1.8-5-2-8-1V5.5Z"/><path d="M12 6.5V20"/></svg>
+      <span>知识点</span>
     </a>
     <a href="#/wrong" data-nav="wrong">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4-7 4V6a1.5 1.5 0 0 1 1.5-1.5Z"/></svg>
@@ -62,6 +68,7 @@
   <noscript><p class="noscript">这个页面需要启用 JavaScript 才能刷题。</p></noscript>
 
   <script src="data.js"></script>
+  <script src="data-knowledge.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

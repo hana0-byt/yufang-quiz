@@ -107,6 +107,7 @@
       cards: {},
       recite: { log: {}, session: null },
       visited: {},
+      lastChapter: null,
       stars: [],
       daily: {},
       session: null,
@@ -156,6 +157,7 @@
         if (chByI.has(Number(k)) && raw.visited[k]) s.visited[Number(k)] = Number(raw.visited[k]) || true;
       });
     }
+    if (chByI.has(Number(raw.lastChapter))) s.lastChapter = Number(raw.lastChapter);
     if (raw.recite && typeof raw.recite === 'object') {
       if (raw.recite.log && typeof raw.recite.log === 'object') {
         Object.keys(raw.recite.log).forEach(function (k) {
@@ -758,7 +760,7 @@
 
   // ---------- 章节精讲 ----------
   function learnDefaultChapter() {
-    for (var i = 1; i <= CHAPTERS.length; i++) { if (!state.visited[i]) return i; }
+    if (chByI.has(Number(state.lastChapter))) return Number(state.lastChapter);
     return CHAPTERS.length ? CHAPTERS[0].i : 1;
   }
   function learnChapterFromParams(params) {
@@ -769,7 +771,9 @@
     var ci = learnChapterFromParams(params);
     var ch = chByI.get(ci);
     if (!ch) return '<div class="empty">没有章节数据</div>';
-    if (!state.visited[ci]) { state.visited[ci] = Date.now(); save(); }
+    state.lastChapter = ci;
+    if (!state.visited[ci]) state.visited[ci] = Date.now();
+    save();
 
     var st = chapterStats(ci), rs = reciteStats(ci);
     var prev = chByI.get(ci - 1), next = chByI.get(ci + 1);
@@ -1332,7 +1336,8 @@
       '<div class="panel settings-panel"><h2>数据</h2>' +
       '<p>做题、错题本、背诵记录和看过的章节都只存在当前浏览器。换设备或清浏览器数据前，先导出。</p>' +
         '<div class="backup-row"><button type="button" class="btn" data-act="export">导出记录</button>' +
-        '<button type="button" class="btn ghost" data-act="import">导入记录</button></div>' +
+        '<button type="button" class="btn ghost" data-act="import">导入记录</button>' +
+        '<button type="button" class="btn ghost" data-act="clear-visited">清除已看过标记</button></div>' +
         '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>' +
       '</div>' +
       '<div class="panel settings-panel about"><h2>关于这份材料</h2>' +
@@ -1347,7 +1352,7 @@
       app: 'zhenduan-review', version: VERSION, exportedAt: new Date().toISOString(),
       records: state.records, cards: state.cards, visited: state.visited, stars: state.stars,
       recite: { log: state.recite.log },
-      daily: state.daily, settings: state.settings, lastGroup: state.lastGroup
+      lastChapter: state.lastChapter, daily: state.daily, settings: state.settings, lastGroup: state.lastGroup
     };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
@@ -1587,6 +1592,12 @@
         break;
       }
       case 'reset': resetProgress(); break;
+      case 'clear-visited': {
+        if (!window.confirm('确定清除所有章节的「已看过」标记吗？做题、错题本和背诵记录不受影响。')) break;
+        state.visited = {};
+        save(); render(); toast('已清除已看过标记');
+        break;
+      }
       case 'print': try { window.print(); } catch (e) {} break;
     }
   });
@@ -1646,6 +1657,11 @@
   });
 
   // 启动
+  // 离线单文件里没有 ../学习站，返回按钮就直接指向线上总站
+  if (location.protocol === 'file:') {
+    var hubBack = document.querySelector('.hub-back-link');
+    if (hubBack) hubBack.setAttribute('href', 'https://hana0-byt.github.io/yufang-quiz/');
+  }
   applySettings();
   render();
 })();

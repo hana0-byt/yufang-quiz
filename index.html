@@ -323,12 +323,12 @@
             </div>
             <div class="sub-kicker">PREVENTIVE MEDICINE</div>
             <h2>预防医学</h2>
-            <p class="sub-desc">19 章、397 道习题。章节练习、随机刷题、背题、错题本、模拟考试和学习报告都在。</p>
+            <p class="sub-desc">19 章、397 道习题，先把每章知识点背一遍再刷题。章节练习、随机刷题、背题、错题本、模拟考试和学习报告都在。</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="yufang-bar"></i></div>
               <div class="sub-progress-text">
                 <span id="yufang-done">已做 0 / 397 题</span>
-                <span id="yufang-extra">错题本 0 题</span>
+                <span id="yufang-extra">错题本 0 题 · 已背知识点 0 / 19 章</span>
               </div>
             </div>
             <div class="sub-foot"><span>刷题 · 模拟考 · 报告</span><span class="enter">进入刷题 →</span></div>
@@ -461,8 +461,9 @@
         var y = read(YUFANG_KEY) || {};
         var yDone = countKeys(y.records);
         var yWrong = countWrong(y.records);
+        var yKnow = countKeys(y.knowledge);
         setText('yufang-done', '已做 ' + Math.min(yDone, YUFANG_TOTAL) + ' / ' + YUFANG_TOTAL + ' 题');
-        setText('yufang-extra', '错题本 ' + yWrong + ' 题');
+        setText('yufang-extra', '错题本 ' + yWrong + ' 题 · 已背知识点 ' + Math.min(yKnow, 19) + ' / 19 章');
         setBar('yufang-bar', percent(yDone, YUFANG_TOTAL));
 
         var j = read(JINENG_KEY) || {};
