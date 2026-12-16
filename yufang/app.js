@@ -92,6 +92,7 @@
       random: {},         // {all:{ids,idx}} 随机顺序与断点
       chapters: {},       // {章节名|all:{idx,filter,title}}
       unseen: {},         // {all:{ids,idx}} 只刷未做过的
+      custom: { chapters: [], ids: [], idx: 0 }, // 自选章节：勾选的章节名 + 混合顺序与断点
       exams: [],          // 最近成绩 [{at,score,good,total,accuracy}]
       examActive: null,   // 进行中的模拟考试
       lastExam: null,     // 上一次交卷的详情（成绩页回看）
@@ -175,6 +176,18 @@
         if (!CHAPTERS.some(function (c) { return c.name === name; })) return;
         s.chapters[chapterKey(name)] = { idx: Math.max(0, +v.idx || 0), filter: 'all', title: name };
       });
+    }
+
+    // 自选章节
+    if (raw.custom && typeof raw.custom === 'object') {
+      var cset = {};
+      (Array.isArray(raw.custom.chapters) ? raw.custom.chapters : []).forEach(function (n) {
+        if (CHAPTERS.some(function (c) { return c.name === n; })) cset[n] = true;
+      });
+      s.custom.chapters = CHAPTERS.filter(function (c) { return cset[c.name]; }).map(function (c) { return c.name; });
+      var cids = (Array.isArray(raw.custom.ids) ? raw.custom.ids : []).map(mapId).filter(Boolean);
+      s.custom.ids = cids;
+      s.custom.idx = cids.length ? clamp(+raw.custom.idx || 0, 0, cids.length - 1) : 0;
     }
 
     // 考试成绩
@@ -503,6 +516,7 @@
     if (s && !s.study) {
       if (s.kind === 'random') state.random.all = { ids: s.ids.slice(), idx: s.idx };
       else if (s.kind === 'unseen') state.unseen.all = { ids: s.ids.slice(), idx: s.idx };
+      else if (s.kind === 'custom') { state.custom.ids = s.ids.slice(); state.custom.idx = s.idx; }
       else if (s.kind === 'chapter' && s.chapter) {
         state.chapters[chapterKey(s.chapter)] = { idx: s.idx, filter: 'all', title: s.chapter };
       }
@@ -577,6 +591,68 @@
     if (!ch) return;
     var ids = DATA.filter(function (q) { return q.ci === ch.i; }).map(function (q) { return q.id; });
     startSession(ids, name, { kind: 'chapter', chapter: name, idx: 0, study: true });
+  }
+  function customChapterIds(names) {
+    var cis = {};
+    CHAPTERS.forEach(function (c) { if (names.indexOf(c.name) >= 0) cis[c.i] = true; });
+    return DATA.filter(function (q) { return cis[q.ci]; }).map(function (q) { return q.id; });
+  }
+  function toggleCustomChapter(name) {
+    var list = state.custom.chapters.slice();
+    var i = list.indexOf(name);
+    if (i >= 0) list.splice(i, 1); else list.push(name);
+    state.custom.chapters = CHAPTERS.filter(function (c) { return list.indexOf(c.name) >= 0; }).map(function (c) { return c.name; });
+    save(); render();
+  }
+  function setCustomAll(on) {
+    state.custom.chapters = on ? CHAPTERS.map(function (c) { return c.name; }) : [];
+    save(); render();
+  }
+  function startCustom(study, reshuffle) {
+    var names = state.custom.chapters;
+    if (!names.length) { toast('先勾选至少一个章节'); return; }
+    var pool = customChapterIds(names);
+    var title = '自选章节 · ' + names.length + ' 章';
+    if (study) {
+      startSession(pool, title, { kind: 'custom', idx: 0, study: true });
+      return;
+    }
+    var saved = state.custom.ids.filter(function (id) { return pool.indexOf(id) >= 0; });
+    if (!reshuffle && saved.length === pool.length && pool.length) {
+      startSession(saved, title, { kind: 'custom', idx: clamp(state.custom.idx || 0, 0, saved.length - 1) });
+    } else {
+      startSession(shuffle(pool), title, { kind: 'custom', idx: 0 });
+    }
+  }
+  function viewCustom() {
+    var statsByName = {};
+    chapterStats().forEach(function (s) { statsByName[s.name] = s; });
+    var sel = state.custom.chapters;
+    var totalQ = customChapterIds(sel).length;
+    var rows = CHAPTERS.map(function (ch) {
+      var st = statsByName[ch.name] || { total: 0, done: 0 };
+      var on = sel.indexOf(ch.name) >= 0;
+      return '<button type="button" class="custom-row' + (on ? ' on' : '') + '" data-act="custom-toggle" data-name="' + esc(ch.name) + '" aria-pressed="' + on + '">' +
+        '<span class="custom-check">' + (on ? icon('check') : '') + '</span>' +
+        '<span class="ch-num">' + pad2(ch.i) + '</span>' +
+        '<span class="ch-main"><span class="ch-name">' + esc(ch.title) + '</span>' +
+        '<span class="ch-sub">' + st.total + ' 题 · 已做 ' + st.done + '</span></span></button>';
+    }).join('');
+    var resume = '';
+    var savedIds = state.custom.ids.filter(function (id) { return byId.has(id); });
+    if (savedIds.length && sel.length && savedIds.length === totalQ) {
+      resume = '<p class="custom-resume">上次混合刷到第 ' + ((state.custom.idx || 0) + 1) + ' / ' + savedIds.length + ' 题，点「混合刷题」接着刷；想换顺序点「重新打乱」。</p>';
+    }
+    return '<div class="section-title"><h2>自选章节刷题</h2><span>勾几个章节，混合在一起刷</span></div>' +
+      '<div class="custom-bar"><b>已选 ' + sel.length + ' 章 · 共 ' + totalQ + ' 题</b>' +
+      '<span><button type="button" class="btn small ghost" data-act="custom-all">全选</button>' +
+      '<button type="button" class="btn small ghost" data-act="custom-clear">清空</button></span></div>' +
+      '<div class="chapter-list">' + rows + '</div>' + resume +
+      '<div class="custom-actions">' +
+      '<button type="button" class="btn primary" data-act="custom-drill"' + (sel.length ? '' : ' disabled') + '>混合刷题（' + totalQ + ' 题）</button>' +
+      '<button type="button" class="btn ghost" data-act="custom-study"' + (sel.length ? '' : ' disabled') + '>混合背题</button>' +
+      '<button type="button" class="btn ghost" data-act="custom-reshuffle"' + (sel.length ? '' : ' disabled') + '>重新打乱</button>' +
+      '</div>';
   }
   function setStudyMode(on) {
     var s = state.session;
@@ -1235,6 +1311,8 @@
           '<span class="qc-icon">' + icon('chart') + '</span><b>学习报告</b><small>各章正确率 · 最薄弱的先补</small></a>' +
         '<button type="button" class="quick-card" data-act="unseen"' + (unseenDisabled ? ' disabled' : '') + '>' +
           '<span class="qc-icon">' + icon('target') + '</span><b>只刷未做过的</b><small>' + esc(unseenLabel) + '</small></button>' +
+        '<a class="quick-card" href="#/custom">' +
+          '<span class="qc-icon">' + icon('list') + '</span><b>自选章节</b><small>' + (state.custom.chapters.length ? ('已勾 ' + state.custom.chapters.length + ' 章 · 共 ' + customChapterIds(state.custom.chapters).length + ' 题') : '勾几个章节混合刷') + '</small></a>' +
         '<a class="quick-card" href="#/search">' +
           '<span class="qc-icon">' + icon('search') + '</span><b>搜索题目</b><small>按题干或选项关键词找题</small></a>' +
       '</div>';
@@ -2127,6 +2205,8 @@
     var html = '';
     if (path === '/home' || path === '/') {
       html = viewHome(); view = 'home';
+    } else if (path === '/custom') {
+      html = viewCustom();
     } else if (path === '/knowledge') {
       html = viewKnowledge(); view = 'knowledge';
     } else if (path === '/practice') {
@@ -2236,6 +2316,12 @@
       case 'unseen': doUnseen(); break;
       case 'resume': go('#/practice'); break;
       case 'chapter': startChapterByName(el.dataset.name); break;
+      case 'custom-toggle': toggleCustomChapter(el.dataset.name); break;
+      case 'custom-all': setCustomAll(true); break;
+      case 'custom-clear': setCustomAll(false); break;
+      case 'custom-drill': startCustom(false, false); break;
+      case 'custom-study': startCustom(true, false); break;
+      case 'custom-reshuffle': startCustom(false, true); break;
       case 'know-chapter':
         knowCurrentCi = Number(el.dataset.ci);
         knowMasked = false;
