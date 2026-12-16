@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'zhenduan-review-v1';
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -113,7 +113,7 @@
       session: null,
       recall: null,
       lastGroup: null,
-      settings: { theme: 'auto', font: 'standard' }
+      settings: { theme: 'auto', font: 'standard', autoExplain: false }
     };
   }
   function normalizeDailyItem(d) {
@@ -247,6 +247,7 @@
     if (raw.settings && typeof raw.settings === 'object') {
       if (['auto', 'light', 'dark'].indexOf(raw.settings.theme) >= 0) s.settings.theme = raw.settings.theme;
       if (['standard', 'large'].indexOf(raw.settings.font) >= 0) s.settings.font = raw.settings.font;
+      s.settings.autoExplain = !!raw.settings.autoExplain;
     }
     return s;
   }
@@ -868,6 +869,8 @@
       '<div class="quiz-ch-list">' + rows + '</div>';
   }
 
+  var explainState = null; // {qid, open} 本题解析展开状态，换题重置（刷题默认收起，背题默认展开）
+
   // ---------- 自测进行页 ----------
   function viewQuiz() {
     var s = state.session;
@@ -919,7 +922,7 @@
           '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
           '<button type="button" class="' + (study ? 'on' : '') + '" data-act="mode-study" aria-pressed="' + study + '">背题</button>' +
         '</div>' +
-        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '每题首次作答记分，答完看解析') + '</span>' +
+        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '每题首次作答记分，选完直接判分，需要时点讲解看解析') + '</span>' +
       '</div>' +
       '<article class="qcard">' +
         '<div class="q-head">' +
@@ -934,7 +937,7 @@
         '<p class="q-hint">' + (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : '点选项直接判分 · 键盘 1–5 也能选')) + '</p>' +
         '<div class="options">' + opts + '</div>' +
         banner +
-        (show ? '<details class="explain" open><summary><span class="dot"></span>答案解析</summary><div class="explain-body">' + esc(q.explain) + '</div></details>' : '') +
+        (show ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary><div class="explain-body">' + esc(q.explain) + '</div></details>' : '') +
         (show ? '<p class="q-source">题目据 PPT 编写 · 第 ' + q.ch + ' 章 · 非老师原题</p>' : '') +
       '</article>' +
       '<div class="p-nav">' +
@@ -1333,6 +1336,10 @@
         '<div class="setting-row"><div><b>字号</b><small>手机上觉得小可以放大一号</small></div>' +
         '<div class="seg" role="group" aria-label="字号">' + seg('font', 'standard', ft, '标准') + seg('font', 'large', ft, '大') + '</div></div>' +
       '</div>' +
+      '<div class="panel settings-panel"><h2>答题</h2>' +
+        '<div class="setting-row"><div><b>答完自动展开解析</b><small>关着时答完只判分，点「讲解」才看解析；背题模式始终展开</small></div>' +
+        '<button type="button" class="switch" role="switch" aria-checked="' + state.settings.autoExplain + '" aria-label="答完自动展开解析" data-act="toggle-auto-explain"></button></div>' +
+      '</div>' +
       '<div class="panel settings-panel"><h2>数据</h2>' +
       '<p>做题、错题本、背诵记录和看过的章节都只存在当前浏览器。换设备或清浏览器数据前，先导出。</p>' +
         '<div class="backup-row"><button type="button" class="btn" data-act="export">导出记录</button>' +
@@ -1583,6 +1590,13 @@
       case 'recite-missed': reciteMark(false); break;
       case 'recite-again': reciteAgain(); break;
       case 'recite-hub': reciteToHub(); break;
+      case 'toggle-explain': {
+        var det = el.closest ? el.closest('details.explain') : null;
+        explainState = { qid: ds.id, open: det ? !det.open : true };
+        break;
+      }
+      case 'toggle-auto-explain':
+        state.settings.autoExplain = !state.settings.autoExplain; save(); render(); break;
       case 'theme': state.settings.theme = ds.val; save(); applySettings(); render(); break;
       case 'font': state.settings.font = ds.val; save(); applySettings(); render(); break;
       case 'export': exportState(); break;
