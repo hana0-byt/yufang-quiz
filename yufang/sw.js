@@ -5,7 +5,7 @@
  * 点「刷新」更新时页面会先清缓存再重载，保证一次到位。
  * version.json 不经过 SW，页面自己带时间戳检查版本。
  */
-const CACHE = 'studyhub-yufang-1.0.8-20261216040836';
+const CACHE = 'studyhub-yufang-1.0.9-20261217001000';
 const SCOPE_INDEX = new URL('./index.html', self.location.href).href;
 const CORE = [
   './',

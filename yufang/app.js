@@ -14,6 +14,13 @@
   var knowOpen = {};
   var knowCurrentCi = null;
   var byId = new Map(DATA.map(function (q) { return [q.id, q]; }));
+  // 学习通作业题：独立题库（id 带 xt- 前缀），记录与预防 397 题分开存
+  var XT_DATA = window.XUETONG_DATA || [];
+  var XT_CHAPTERS = window.XUETONG_CHAPTERS || [];
+  var xtById = new Map(XT_DATA.map(function (q) { return [q.id, q]; }));
+  var allById = new Map(DATA.concat(XT_DATA).map(function (q) { return [q.id, q]; }));
+  function isXtId(id) { return xtById.has(id); }
+  function qChapterTitle(q) { return q.ctitle || chOf(q.ci).title; }
   var APP = document.getElementById('app');
   var KEY = 'yufang-quiz-v2';
   var reviewWrongOnly = false;
@@ -54,7 +61,7 @@
   function chOf(ci) { return CHAPTERS[ci - 1] || { title: '第 ' + ci + ' 章', name: '' }; }
   function mapId(id) {
     var k = String(id);
-    if (byId.has(k)) return k;
+    if (allById.has(k)) return k;
     if (LEGACY[k] && byId.has(LEGACY[k])) return LEGACY[k];
     return null;
   }
@@ -104,7 +111,8 @@
         theme: 'auto', font: 'standard', autoNext: false, autoExplain: false, examCount: 50, examMinutes: 60,
         anno: { tool: 'pen', penColor: '#1f2937', hiColor: '#f4d03f', size: 1 }
       },
-      anno: {}            // id -> { strokes:[题目区], noteStrokes:[手写笔记区], note:'…' }
+      anno: {},           // id -> { strokes:[题目区], noteStrokes:[手写笔记区], note:'…' }（学习通题目 id 带 xt- 前缀，不冲突）
+      xt: { records: {}, chapters: {}, random: null, stars: [] } // 学习通作业题的独立记录
     };
   }
 
@@ -117,7 +125,7 @@
       Object.keys(raw.records).forEach(function (oldId) {
         var id = mapId(oldId);
         var r = raw.records[oldId];
-        if (!id || !r || typeof r !== 'object') return;
+        if (!id || isXtId(id) || !r || typeof r !== 'object') return;
         var q = byId.get(id);
         var sel = String(r.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
         if (!sel || !q.options[sel]) return;
@@ -147,6 +155,7 @@
           startedAt: +raw.session.startedAt || Date.now()
         };
         if (raw.session.chapter) ss.chapter = String(raw.session.chapter);
+        ss.bank = ids.some(isXtId) ? 'xt' : '';
         if (raw.session.study) ss.study = true;
         if (raw.session.fresh) ss.fresh = true;
         ss.attempts = {};
@@ -156,7 +165,7 @@
             var a = raw.session.attempts[oldId];
             if (!id || !a || typeof a !== 'object') return;
             var sel = String(a.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
-            if (sel && byId.get(id).options[sel]) ss.attempts[id] = { sel: sel, correct: sel === byId.get(id).answer };
+            if (sel && allById.get(id).options[sel]) ss.attempts[id] = { sel: sel, correct: sel === allById.get(id).answer };
           });
         }
         if (raw.session.counted && typeof raw.session.counted === 'object') {
@@ -278,7 +287,7 @@
         s.lastGroup = {
           ids: gids, title: String(lg.title || '本组'), kind: lg.kind || '',
           filter: 'all', chapter: lg.chapter || null, study: !!lg.study,
-          fresh: !!lg.fresh, attempts: {}
+          fresh: !!lg.fresh, attempts: {}, bank: gids.some(isXtId) ? 'xt' : ''
         };
         if (lg.attempts && typeof lg.attempts === 'object') {
           Object.keys(lg.attempts).forEach(function (oldId) {
@@ -286,7 +295,7 @@
             var a = lg.attempts[oldId];
             if (!id || !a || typeof a !== 'object') return;
             var sel = String(a.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
-            if (sel && byId.get(id).options[sel]) s.lastGroup.attempts[id] = { sel: sel, correct: sel === byId.get(id).answer };
+            if (sel && allById.get(id).options[sel]) s.lastGroup.attempts[id] = { sel: sel, correct: sel === allById.get(id).answer };
           });
         }
       }
@@ -294,7 +303,7 @@
 
     // 收藏
     if (Array.isArray(raw.stars)) {
-      s.stars = raw.stars.map(mapId).filter(Boolean).filter(function (id, i, arr) { return arr.indexOf(id) === i; });
+      s.stars = raw.stars.map(mapId).filter(function (id) { return id && !isXtId(id); }).filter(function (id, i, arr) { return arr.indexOf(id) === i; });
     }
 
     // 知识点背诵记录
@@ -349,9 +358,43 @@
       Object.keys(raw.daily).forEach(function (d) {
         var arr = raw.daily[d];
         if (!Array.isArray(arr)) return;
-        var mapped = arr.map(mapId).filter(Boolean).filter(function (id, i, a) { return a.indexOf(id) === i; });
+        var mapped = arr.map(mapId).filter(function (id) { return id && !isXtId(id); }).filter(function (id, i, a) { return a.indexOf(id) === i; });
         if (mapped.length) s.daily[d] = mapped;
       });
+    }
+
+    // 学习通作业题（独立记录）
+    if (raw.xt && typeof raw.xt === 'object') {
+      var xr = raw.xt;
+      if (xr.records && typeof xr.records === 'object') {
+        Object.keys(xr.records).forEach(function (id) {
+          var q = xtById.get(id);
+          var r = xr.records[id];
+          if (!q || !r || typeof r !== 'object') return;
+          var sel = String(r.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
+          if (!sel || !q.options[sel]) return;
+          var rec = {
+            sel: sel, correct: sel === q.answer,
+            streak: clamp(+r.streak || 0, 0, 2),
+            inWrong: !!r.inWrong, mastered: !!r.mastered
+          };
+          if (rec.mastered) rec.inWrong = false;
+          s.xt.records[id] = rec;
+        });
+      }
+      if (xr.chapters && typeof xr.chapters === 'object') {
+        Object.keys(xr.chapters).forEach(function (name) {
+          if (!XT_CHAPTERS.some(function (c) { return c.name === name; })) return;
+          s.xt.chapters[name] = { idx: Math.max(0, +(xr.chapters[name] || {}).idx || 0) };
+        });
+      }
+      if (xr.random && Array.isArray(xr.random.ids)) {
+        var xids = xr.random.ids.filter(isXtId);
+        if (xids.length) s.xt.random = { ids: xids, idx: clamp(+xr.random.idx || 0, 0, xids.length - 1) };
+      }
+      if (Array.isArray(xr.stars)) {
+        s.xt.stars = xr.stars.filter(isXtId).filter(function (id, i, arr) { return arr.indexOf(id) === i; });
+      }
     }
 
     // 设置
@@ -388,7 +431,39 @@
   }
 
   // ---------- 统计 ----------
-  function record(id) { return state.records[id] || null; }
+  function record(id) {
+    if (isXtId(id)) return (state.xt && state.xt.records[id]) || null;
+    return state.records[id] || null;
+  }
+  function xtWrongIds() {
+    return XT_DATA.filter(function (q) { var r = record(q.id); return !!(r && r.inWrong); }).map(function (q) { return q.id; });
+  }
+  function xtWrongCounts() {
+    var wrong = 0, consolidating = 0, mastered = 0;
+    XT_DATA.forEach(function (q) {
+      var r = record(q.id); if (!r) return;
+      if (r.inWrong) { if ((r.streak || 0) >= 1) consolidating++; else wrong++; }
+      if (r.mastered) mastered++;
+    });
+    return { wrong: wrong, consolidating: consolidating, book: wrong + consolidating, mastered: mastered };
+  }
+  function xtChapterStats() {
+    return XT_CHAPTERS.map(function (ch) {
+      var total = 0, done = 0, good = 0;
+      XT_DATA.forEach(function (q) {
+        if (q.ci !== ch.i) return;
+        total++;
+        var r = record(q.id);
+        if (r) { done++; if (r.correct) good++; }
+      });
+      return { ci: ch.i, name: ch.name, title: ch.title, total: total, done: done, good: good };
+    });
+  }
+  function xtSavedChapterIdx(name, total) {
+    var c = state.xt && state.xt.chapters && state.xt.chapters[name];
+    if (!c || typeof c.idx !== 'number' || !total) return null;
+    return clamp(c.idx, 0, total - 1);
+  }
   function wrongIds() {
     return DATA.filter(function (q) { var r = record(q.id); return !!(r && r.inWrong); }).map(function (q) { return q.id; });
   }
@@ -509,7 +584,7 @@
       '/home': 'home', '/practice': 'home', '/summary': 'home',
       '/wrong': 'wrong', '/starred': 'wrong', '/report': 'stats', '/stats': 'stats',
       '/exam': 'exam', '/exam/result': 'exam', '/settings': 'settings', '/search': 'search',
-      '/knowledge': 'knowledge'
+      '/knowledge': 'knowledge', '/xuetong': 'home'
     };
     var active = map[path] || '';
     Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) {
@@ -536,7 +611,10 @@
 
   function persistSession() {
     var s = state.session;
-    if (s && !s.study) {
+    if (s && !s.study && s.bank === 'xt') {
+      if (s.kind === 'random') state.xt.random = { ids: s.ids.slice(), idx: s.idx };
+      else if (s.kind === 'chapter' && s.chapter) state.xt.chapters[s.chapter] = { idx: s.idx };
+    } else if (s && !s.study) {
       if (s.kind === 'random') state.random.all = { ids: s.ids.slice(), idx: s.idx };
       else if (s.kind === 'unseen') state.unseen.all = { ids: s.ids.slice(), idx: s.idx };
       else if (s.kind === 'custom') { state.custom.ids = s.ids.slice(); state.custom.idx = s.idx; }
@@ -556,6 +634,7 @@
       idx: clamp(opts.idx || 0, 0, ids.length - 1),
       title: title || '继续刷题',
       kind: opts.kind || '',
+      bank: (ids.length && isXtId(ids[0])) ? 'xt' : '',
       study: !!opts.study,
       fresh: !!opts.fresh,
       attempts: {},
@@ -649,6 +728,47 @@
       startSession(shuffle(pool), title, { kind: 'custom', idx: 0, fresh: true });
     }
   }
+  // ---------- 学习通作业题入口 ----------
+  function doXtRandom() {
+    var saved = state.xt.random;
+    if (saved && saved.ids && saved.ids.length === XT_DATA.length) {
+      startSession(saved.ids, '学习通 · 全部随机', { kind: 'random', idx: clamp(saved.idx || 0, 0, saved.ids.length - 1) });
+    } else {
+      startSession(shuffle(XT_DATA.map(function (q) { return q.id; })), '学习通 · 全部随机', { kind: 'random', idx: 0, fresh: true });
+    }
+  }
+  function doXtReshuffle() {
+    if (!window.confirm('会重新打乱学习通全部 ' + XT_DATA.length + ' 题的顺序并从第 1 题开始刷。已做记录和错题本不会清掉。')) return;
+    startSession(shuffle(XT_DATA.map(function (q) { return q.id; })), '学习通 · 全部随机', { kind: 'random', idx: 0, fresh: true });
+  }
+  function doXtWrong() {
+    var ids = xtWrongIds();
+    if (!ids.length) { toast('学习通错题本是空的，去刷几题吧'); return; }
+    startSession(ids, '学习通错题本', { kind: 'wrong', fresh: true });
+  }
+  function startXtChapterByName(name, forceIdx, fresh) {
+    var ch = null;
+    XT_CHAPTERS.forEach(function (c) { if (c.name === name) ch = c; });
+    if (!ch) return;
+    var ids = XT_DATA.filter(function (q) { return q.ci === ch.i; }).map(function (q) { return q.id; });
+    var saved = xtSavedChapterIdx(name, ids.length);
+    var idx = forceIdx != null ? forceIdx : (saved == null ? 0 : saved);
+    startSession(ids, ch.title, { kind: 'chapter', chapter: name, idx: idx, fresh: !!fresh });
+  }
+  function restartXtChapter(name) {
+    if (!window.confirm('会从第 1 题重新开始「' + name + '」。已做记录和错题本不会清掉，只重置本章的断点位置。')) return;
+    startXtChapterByName(name, 0, true);
+  }
+  function startXtStudyChapterByName(name) {
+    var ch = null;
+    XT_CHAPTERS.forEach(function (c) { if (c.name === name) ch = c; });
+    if (!ch) return;
+    var ids = XT_DATA.filter(function (q) { return q.ci === ch.i; }).map(function (q) { return q.id; });
+    startSession(ids, ch.title, { kind: 'chapter', chapter: name, idx: 0, study: true });
+  }
+  function startXtStudyAll() {
+    startSession(XT_DATA.map(function (q) { return q.id; }), '学习通作业题', { kind: 'all', idx: 0, study: true });
+  }
   function viewCustom() {
     var statsByName = {};
     chapterStats().forEach(function (s) { statsByName[s.name] = s; });
@@ -689,9 +809,9 @@
     toast(on ? '已切到背题：直接看答案，不记入做题记录' : '已切到刷题：点选项开始作答');
   }
   function startSingle(id) {
-    var q = byId.get(id);
+    var q = allById.get(id);
     if (!q) return;
-    startSession([id], chOf(q.ci).title, { kind: 'single', fresh: true });
+    startSession([id], qChapterTitle(q), { kind: 'single', fresh: true });
   }
   function masterQuestion(id) {
     var r = record(id);
@@ -702,9 +822,10 @@
     toast('已移出错题本');
   }
   function toggleStar(id) {
-    var i = state.stars.indexOf(id);
-    if (i >= 0) { state.stars.splice(i, 1); toast('已取消收藏'); }
-    else { state.stars.push(id); toast('已收藏'); }
+    var list = isXtId(id) ? state.xt.stars : state.stars;
+    var i = list.indexOf(id);
+    if (i >= 0) { list.splice(i, 1); toast('已取消收藏'); }
+    else { list.push(id); toast('已收藏'); }
     save(); render();
   }
 
@@ -713,7 +834,7 @@
     var s = state.session;
     if (!s) return;
     if (s.study) return;
-    var q = byId.get(s.ids[s.idx]);
+    var q = allById.get(s.ids[s.idx]);
     if (!q || !q.options[letter]) return;
     cancelAutoNext();
     var prev = record(q.id);
@@ -741,8 +862,9 @@
     s.counted[q.id] = counted;
     if (!s.attempts) s.attempts = {};
     s.attempts[q.id] = { sel: letter, correct: ok };
-    state.records[q.id] = { sel: letter, correct: ok, streak: streak, inWrong: inWrong, mastered: mastered };
-    markDaily(q.id);
+    var recObj = { sel: letter, correct: ok, streak: streak, inWrong: inWrong, mastered: mastered };
+    if (isXtId(q.id)) state.xt.records[q.id] = recObj;
+    else { state.records[q.id] = recObj; markDaily(q.id); }
     persistSession();
     render();
     if (toastMsg) toast(toastMsg);
@@ -789,7 +911,7 @@
     state.lastGroup = {
       ids: s.ids.slice(), title: s.title, kind: s.kind,
       filter: 'all', chapter: s.chapter || null, study: !!s.study,
-      fresh: !!s.fresh, attempts: s.attempts || {}
+      fresh: !!s.fresh, attempts: s.attempts || {}, bank: s.bank || ''
     };
     state.session = null;
     save();
@@ -1346,6 +1468,8 @@
           '<span class="qc-icon">' + icon('list') + '</span><b>自选章节</b><small>' + (state.custom.chapters.length ? ('已勾 ' + state.custom.chapters.length + ' 章 · 共 ' + customChapterIds(state.custom.chapters).length + ' 题') : '勾几个章节混合刷') + '</small></a>' +
         '<a class="quick-card" href="#/search">' +
           '<span class="qc-icon">' + icon('search') + '</span><b>搜索题目</b><small>按题干或选项关键词找题</small></a>' +
+        '<a class="quick-card" href="#/xuetong">' +
+          '<span class="qc-icon">' + icon('pen') + '</span><b>学习通作业题</b><small>' + XT_DATA.length + ' 题 · ' + XT_CHAPTERS.length + ' 章 · 已做 ' + XT_DATA.filter(function (q) { return !!record(q.id); }).length + '/' + XT_DATA.length + '，单独记录</small></a>' +
       '</div>';
 
     var recent = state.exams.length ? '<p class="recent-line">最近模拟：' + state.exams.slice(0, 3).map(function (e) {
@@ -1399,6 +1523,82 @@
     return hero + resume + progress + quick + recent + chapters + backup + foot;
   }
 
+  // ---------- 学习通作业题专区 ----------
+  function viewXuetong() {
+    var total = XT_DATA.length;
+    var done = 0, good = 0;
+    XT_DATA.forEach(function (q) {
+      var r = record(q.id);
+      if (r) { done++; if (r.correct) good++; }
+    });
+    var wc = xtWrongCounts();
+    var donePct = total ? Math.round(done / total * 100) : 0;
+    var saved = state.xt.random;
+    var hasSavedRandom = !!(saved && saved.ids && saved.ids.length === total);
+    var sess = state.session;
+    var resume = '';
+    if (sess && sess.bank === 'xt' && sess.ids && sess.ids.length) {
+      resume = '<button type="button" class="todo-bar" data-act="resume">' +
+        '<span class="tb-icon">' + icon('play') + '</span>' +
+        '<span class="tb-main"><b>继续上次：' + esc(sess.title) + (sess.study ? ' · 背题' : '') + '</b>' +
+          '<span>第 ' + (sess.idx + 1) + ' / ' + sess.ids.length + ' 题，点这里接着刷</span></span>' +
+        '<span class="chev">' + icon('right') + '</span>' +
+      '</button>';
+    }
+    var head = '<div class="page-head"><span class="eyebrow">学习通作业题</span>' +
+      '<h1>学习通里面的作业题</h1>' +
+      '<p>共 ' + total + ' 题、' + XT_CHAPTERS.length + ' 章，和预防 ' + DATA.length + ' 题分开记录：这里的进度、错题本不进预防的统计和模拟考试。后面章节布置了会续加进来。</p></div>';
+    var progress = '<div class="progress-card">' +
+      '<div class="stats-row">' +
+        '<div class="stat"><b>' + done + '</b><span>已做</span></div>' +
+        '<div class="stat"><b>' + good + '</b><span>做对</span></div>' +
+        '<div class="stat"><b>' + wc.book + '</b><span>错题本</span></div>' +
+        '<div class="stat"><b>' + total + '</b><span>总题数</span></div>' +
+      '</div>' +
+      '<div class="bar"><i style="width:' + donePct + '%"></i></div>' +
+      '<div class="bar-label">' + (done === 0 ? '还没开始，选一章或全部随机刷起来吧' : '已完成 ' + donePct + '% · 正确率 ' + Math.round(good / done * 100) + '%') + '</div>' +
+      '<div class="bar-label">错题 ' + wc.wrong + ' · 待巩固 ' + wc.consolidating + '（连对 2 次移出错题本）· 已掌握 ' + wc.mastered + ' · 未做 ' + (total - done) + '</div>' +
+    '</div>';
+    var actions = '<div class="know-actions">' +
+      '<button type="button" class="btn primary" data-act="xt-random">' + icon('shuffle') +
+        (hasSavedRandom ? '继续全部随机 · 已刷 ' + countRecorded(saved.ids) + '/' + total : '全部随机刷（' + total + ' 题）') + '</button>' +
+      '<button type="button" class="btn ghost" data-act="xt-wrong"' + (wc.book ? '' : ' disabled') + '>只刷错题（' + wc.book + (wc.consolidating ? '，含待巩固 ' + wc.consolidating : '') + '）</button>' +
+      '<button type="button" class="btn ghost" data-act="xt-study-all">背题全部</button>' +
+      (hasSavedRandom ? '<button type="button" class="btn ghost" data-act="xt-reshuffle">重新打乱</button>' : '') +
+    '</div>';
+    var statsByName = {};
+    xtChapterStats().forEach(function (st) { statsByName[st.name] = st; });
+    var chapHtml = XT_CHAPTERS.map(function (ch) {
+      var st = statsByName[ch.name] || { total: 0, done: 0, good: 0 };
+      var savedIdx = xtSavedChapterIdx(ch.name, st.total);
+      var p = st.total ? Math.round(st.done / st.total * 100) : 0;
+      var meta = savedIdx != null
+        ? '继续刷 · 已刷 ' + st.done + '/' + st.total + ' · 上次到第 ' + (savedIdx + 1) + ' 题'
+        : (st.total + ' 题 · 已做 ' + st.done + ' · 做对 ' + st.good);
+      return '<div class="chapter-wrap">' +
+        '<button type="button" class="chapter" data-act="xt-chapter" data-name="' + esc(ch.name) + '">' +
+          '<span class="ch-num">' + pad2(ch.i) + '</span>' +
+          '<span class="ch-main">' +
+            '<span class="ch-name">' + esc(ch.title) + '</span>' +
+            '<span class="ch-sub">' + esc(meta) + '</span>' +
+            '<span class="ch-bar"><i style="width:' + p + '%"></i></span>' +
+          '</span>' +
+          '<span class="ch-chev">' + icon('right') + '</span>' +
+        '</button>' +
+        '<div class="chapter-actions">' +
+          '<button type="button" class="chap-study" data-act="xt-study-chapter" data-name="' + esc(ch.name) + '" title="直接看答案和解析，背完可以一键开始刷这一组">背题这一章</button>' +
+          (savedIdx != null
+            ? '<button type="button" class="chap-restart" data-act="xt-chapter-restart" data-name="' + esc(ch.name) + '">重新开始本章</button>'
+            : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    var chapters = '<div class="section-title"><h2>按章节刷</h2><span>' + XT_CHAPTERS.length + ' 章 · ' + total + ' 题</span></div>' +
+      '<div class="chapter-list">' + chapHtml + '</div>';
+    var foot = '<p class="home-foot">学习通作业题 · 记录只存在当前浏览器 · 导出记录时会一并带上</p>';
+    return head + resume + progress + actions + chapters + foot;
+  }
+
   // ---------- 练习页 ----------
   function viewPractice() {
     var s = state.session;
@@ -1406,14 +1606,14 @@
     var total = s.ids.length;
     var idx = clamp(s.idx, 0, total - 1);
     s.idx = idx;
-    var q = byId.get(s.ids[idx]);
+    var q = allById.get(s.ids[idx]);
     if (!q) return '';
     var r = s.fresh ? ((s.attempts || {})[q.id] || null) : record(q.id);
     var graded = !!r;
     var study = !!s.study;
     var showAnswer = graded || study;
     var sel = r ? r.sel : '';
-    var star = state.stars.indexOf(q.id) >= 0;
+    var star = (s.bank === 'xt' ? state.xt.stars : state.stars).indexOf(q.id) >= 0;
     var letters = Object.keys(q.options).sort();
     var opts = letters.map(function (k) {
       var cls = 'opt';
@@ -1438,7 +1638,9 @@
     }
 
     return '<div class="practice-top">' +
-        '<button type="button" class="p-back" data-act="to-home">' + icon('left') + '首页</button>' +
+        (s.bank === 'xt'
+          ? '<button type="button" class="p-back" data-act="to-xuetong">' + icon('left') + '学习通</button>'
+          : '<button type="button" class="p-back" data-act="to-home">' + icon('left') + '首页</button>') +
         '<div class="p-title">' + esc(s.title) + '</div>' +
         '<button type="button" class="p-sheet" data-act="sheet">' + icon('list') + '题号 ' + (idx + 1) + '/' + total + '</button>' +
       '</div>' +
@@ -1454,7 +1656,7 @@
       '<article class="qcard">' +
         '<div class="q-head">' +
           '<span class="q-tag">单选题</span>' +
-          '<span class="q-chapter">' + esc(chOf(q.ci).title) + '</span>' +
+          '<span class="q-chapter">' + esc(qChapterTitle(q)) + '</span>' +
           '<span class="q-tools">' +
             '<button type="button" class="q-tool' + (star ? ' on' : '') + '" data-act="star" data-id="' + q.id + '" aria-pressed="' + star + '">' +
               icon('star') + (star ? '已收藏' : '收藏') + '</button>' +
@@ -1512,7 +1714,9 @@
           '<div class="done-actions">' +
             '<button type="button" class="btn primary" data-act="study-to-quiz">开始刷这一组</button>' +
             '<button type="button" class="btn ghost" data-act="summary-again">再背一遍</button>' +
-            '<button type="button" class="btn ghost" data-act="to-home">返回首页</button>' +
+            (g.bank === 'xt'
+              ? '<button type="button" class="btn ghost" data-act="to-xuetong">返回学习通</button>'
+              : '<button type="button" class="btn ghost" data-act="to-home">返回首页</button>') +
           '</div>' +
         '</div>';
     }
@@ -1529,7 +1733,9 @@
         '<div class="done-actions">' +
           '<button type="button" class="btn primary" data-act="summary-wrong"' + (bookBad ? '' : ' disabled') + '>只重刷本组错题（' + bookBad + '）</button>' +
           '<button type="button" class="btn ghost" data-act="summary-again">再刷一遍本组</button>' +
-          '<button type="button" class="btn ghost" data-act="to-home">返回首页</button>' +
+          (g.bank === 'xt'
+            ? '<button type="button" class="btn ghost" data-act="to-xuetong">返回学习通</button>'
+            : '<button type="button" class="btn ghost" data-act="to-home">返回首页</button>') +
         '</div>' +
       '</div>';
   }
@@ -1999,7 +2205,7 @@
     if (currentPath() === '/exam') { toast('考试中不看讲解，交卷后统一回看'); return; }
     var s = state.session;
     if (!s) return;
-    var q = byId.get(s.ids[s.idx]);
+    var q = allById.get(s.ids[s.idx]);
     if (!q) return;
     var r = s.fresh ? ((s.attempts || {})[q.id] || null) : record(q.id);
     if (!r && !s.study) { toast('先做完这题再看讲解'); return; }
@@ -2008,7 +2214,7 @@
       '<div class="modal-backdrop" data-backdrop="1">' +
         '<div class="sheet" role="dialog" aria-modal="true" aria-label="题目讲解">' +
           '<div class="sheet-head"><h2>讲解</h2><button type="button" class="close" data-act="close-modal" aria-label="关闭">×</button></div>' +
-          '<div class="explain-who">' + esc(q.chapter) + ' · 单选题</div>' +
+          '<div class="explain-who">' + esc(qChapterTitle(q)) + ' · 单选题</div>' +
           '<div class="explain-mine">' + esc(mine) + '</div>' +
           '<div class="explain-body">' + explanationHtml(q) + '</div>' +
         '</div>' +
@@ -2108,7 +2314,7 @@
       '</div>' +
       '<div class="panel">' +
         '<h2>数据</h2>' +
-        '<div class="setting-row"><div class="sr-main"><b>导出记录</b><span>做题进度、错题本、收藏、随机顺序、考试成绩和知识点背诵记录</span></div>' +
+        '<div class="setting-row"><div class="sr-main"><b>导出记录</b><span>做题进度、错题本、收藏、随机顺序、考试成绩、知识点背诵和学习通作业题记录</span></div>' +
           '<button type="button" class="btn small ghost" data-act="export">导出</button></div>' +
         '<div class="setting-row"><div class="sr-main"><b>导入记录</b><span>支持旧版刷题页面导出的记录文件</span></div>' +
           '<button type="button" class="btn small ghost" data-act="import">导入</button></div>' +
@@ -2173,7 +2379,7 @@
     input.click();
   }
   function resetAll() {
-    if (!window.confirm('会清空所有做题记录、错题本、随机顺序、模拟考试成绩、收藏、知识点背诵记录和设置，确定吗？此操作不能撤销——想留底先点「导出记录」。')) return;
+    if (!window.confirm('会清空所有做题记录、错题本、随机顺序、模拟考试成绩、收藏、知识点背诵记录、学习通作业题记录和设置，确定吗？此操作不能撤销——想留底先点「导出记录」。')) return;
     cancelAutoNext();
     state = defaultState();
     annoUndo = {};
@@ -2250,6 +2456,8 @@
       html = viewHome(); view = 'home';
     } else if (path === '/custom') {
       html = viewCustom();
+    } else if (path === '/xuetong') {
+      html = viewXuetong(); view = 'xuetong';
     } else if (path === '/knowledge') {
       html = viewKnowledge(); view = 'knowledge';
     } else if (path === '/practice') {
@@ -2318,7 +2526,7 @@
     if (path === '/practice') {
       var s = state.session;
       if (!s) return;
-      var q = byId.get(s.ids[s.idx]);
+      var q = allById.get(s.ids[s.idx]);
       if (!q) return;
       var letters = Object.keys(q.options).sort();
       var li = -1;
@@ -2365,6 +2573,14 @@
       case 'custom-drill': startCustom(false, false); break;
       case 'custom-study': startCustom(true, false); break;
       case 'custom-reshuffle': startCustom(false, true); break;
+      case 'xt-random': doXtRandom(); break;
+      case 'xt-reshuffle': doXtReshuffle(); break;
+      case 'xt-wrong': doXtWrong(); break;
+      case 'xt-study-all': startXtStudyAll(); break;
+      case 'xt-chapter': startXtChapterByName(el.dataset.name); break;
+      case 'xt-study-chapter': startXtStudyChapterByName(el.dataset.name); break;
+      case 'xt-chapter-restart': restartXtChapter(el.dataset.name); break;
+      case 'to-xuetong': go('#/xuetong'); break;
       case 'know-chapter':
         knowCurrentCi = Number(el.dataset.ci);
         knowMasked = false;
