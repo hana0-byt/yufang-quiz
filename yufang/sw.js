@@ -1,9 +1,11 @@
 /* 预防医学刷题 Service Worker
- * 目标：只要用户刷新，就拿线上最新版本；同时断网时还能用缓存继续刷题。
- * 做法：同源资源一律网络优先，并给请求加一个随机查询参数，绕开 CDN / 浏览器缓存；
- *       成功后再写回缓存（用原 URL 做 key），断网时回退到缓存。
+ * 策略：缓存优先 + 后台更新（stale-while-revalidate）。
+ * 打开页面先用缓存秒开，不再等网络（避免慢网白屏/卡顿），
+ * 同时后台拉最新版写回缓存，下次打开就是新版。
+ * 点「刷新」更新时页面会先清缓存再重载，保证一次到位。
+ * version.json 不经过 SW，页面自己带时间戳检查版本。
  */
-const CACHE = 'studyhub-yufang-1.0.4-20261216101828';
+const CACHE = 'studyhub-yufang-1.0.5-20261216103000';
 const SCOPE_INDEX = new URL('./index.html', self.location.href).href;
 const CORE = [
   './',
@@ -48,22 +50,27 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  // 版本检查文件不经过 SW 缓存，页面自己会用带时间戳的 URL 去要
   if (url.pathname.endsWith('/version.json')) return;
 
+  const cacheKey = req.mode === 'navigate' ? SCOPE_INDEX : req;
+  const network = fetch(freshUrl(req.url), { cache: 'no-store', credentials: 'same-origin' })
+    .then((res) => {
+      if (res && res.ok) {
+        const clone = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(cacheKey, clone)).catch(() => {});
+      }
+      return res;
+    });
+
   event.respondWith(
-    fetch(freshUrl(req.url), { cache: 'no-store', credentials: 'same-origin' })
-      .then((res) => {
-        if (res && res.ok) {
-          const clone = res.clone();
-          const cacheKey = req.mode === 'navigate' ? SCOPE_INDEX : req;
-          caches.open(CACHE).then((cache) => cache.put(cacheKey, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((cached) => {
-        if (cached) return cached;
+    caches.match(cacheKey).then((cached) => {
+      if (cached) {
+        // 有缓存：立刻返回，后台更新（失败也不影响当前页面）
+        network.catch(() => {});
+        return cached;
+      }
+      // 没缓存：等网络；断网给离线提示
+      return network.catch(() => {
         if (req.mode === 'navigate') {
           return caches.match(SCOPE_INDEX).then((fallback) => fallback || new Response(
             '现在离线了，联网后再刷新试试。',
@@ -73,6 +80,7 @@ self.addEventListener('fetch', (event) => {
         return new Response('现在离线了，联网后再试。', {
           status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
-      }))
+      });
+    })
   );
 });

@@ -2152,6 +2152,15 @@
   }
 
   // ---------- 更新提示 ----------
+  function isNewerVersion(remote, local) {
+    var r = String(remote).split('.').map(Number);
+    var l = String(local).split('.').map(Number);
+    for (var i = 0; i < Math.max(r.length, l.length); i++) {
+      var a = r[i] || 0, b = l[i] || 0;
+      if (a !== b) return a > b;
+    }
+    return false;
+  }
   function checkUpdate(manual) {
     if (location.protocol === 'file:') {
       if (manual) toast('这是离线文件，不会自动更新');
@@ -2161,7 +2170,7 @@
       if (!res.ok) throw new Error('http');
       return res.json();
     }).then(function (v) {
-      if (v && v.version && v.version !== META.version) {
+      if (v && v.version && isNewerVersion(v.version, META.version)) {
         showUpdate(v);
         if (manual) toast('发现新版本，点下面的提示刷新');
       } else if (manual) {
@@ -2426,7 +2435,17 @@
       case 'import': importData(); break;
       case 'reset': resetAll(); break;
       case 'check-update': checkUpdate(true); break;
-      case 'update-reload': location.reload(); break;
+      case 'update-reload': {
+        var done = function () { location.reload(); };
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            return Promise.all(keys.filter(function (k) { return k.indexOf('studyhub-yufang-') === 0; })
+              .map(function (k) { return caches.delete(k); }));
+          }).then(done, done);
+          setTimeout(done, 1500);
+        } else done();
+        break;
+      }
       case 'update-dismiss': { var bar = document.getElementById('update-bar'); if (bar) bar.hidden = true; break; }
       case 'search-open': openSearchResult(el.dataset.id); break;
       default: break;
