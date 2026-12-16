@@ -101,7 +101,7 @@
       stars: [],
       daily: {},          // 日期 -> [id]（当天做过的题）
       settings: {
-        theme: 'auto', font: 'standard', autoNext: false, examCount: 50, examMinutes: 60,
+        theme: 'auto', font: 'standard', autoNext: false, autoExplain: false, examCount: 50, examMinutes: 60,
         anno: { tool: 'pen', penColor: '#1f2937', hiColor: '#f4d03f', size: 1 }
       },
       anno: {}            // id -> { strokes:[题目区], noteStrokes:[手写笔记区], note:'…' }
@@ -360,6 +360,7 @@
       if (['auto', 'light', 'dark'].indexOf(s.settings.theme) < 0) s.settings.theme = 'auto';
       if (['standard', 'large'].indexOf(s.settings.font) < 0) s.settings.font = 'standard';
       s.settings.autoNext = !!s.settings.autoNext;
+      s.settings.autoExplain = !!s.settings.autoExplain;
       s.settings.examCount = clamp(+s.settings.examCount || 50, 1, DATA.length);
       s.settings.examMinutes = clamp(+s.settings.examMinutes || 0, 0, 300);
       var an = (s.settings.anno && typeof s.settings.anno === 'object') ? s.settings.anno : {};
@@ -1470,7 +1471,7 @@
         '</div>' +
         banner +
         (showAnswer
-          ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : study) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>'
+          ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>'
           : '') +
         noteHtml(q) +
       '</article>' +
@@ -2077,7 +2078,7 @@
     document.documentElement.style.setProperty('--font-scale', state.settings.font === 'large' ? '1.12' : '1');
   }
   function toggleSetting(key) {
-    if (key !== 'autoNext') return;
+    if (key !== 'autoNext' && key !== 'autoExplain') return;
     state.settings[key] = !state.settings[key];
     save(); render();
   }
@@ -2102,6 +2103,8 @@
         '<h2>答题</h2>' +
         '<div class="setting-row"><div class="sr-main"><b>答对自动下一题</b><span>答对后约 0.85 秒自动跳到下一题，只对练习生效</span></div>' +
           '<button type="button" class="switch" role="switch" aria-checked="' + s.autoNext + '" aria-label="答对自动下一题" data-act="toggle" data-key="autoNext"></button></div>' +
+        '<div class="setting-row"><div class="sr-main"><b>答完自动展开解析</b><span>关着时答完只判分，点「讲解」才看解析；背题模式始终展开</span></div>' +
+          '<button type="button" class="switch" role="switch" aria-checked="' + s.autoExplain + '" aria-label="答完自动展开解析" data-act="toggle" data-key="autoExplain"></button></div>' +
       '</div>' +
       '<div class="panel">' +
         '<h2>数据</h2>' +
