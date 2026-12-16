@@ -17,6 +17,7 @@
   var APP = document.getElementById('app');
   var KEY = 'yufang-quiz-v2';
   var reviewWrongOnly = false;
+  var explainState = null; // {qid, open} 本题解析展开状态，换题重置（刷题默认收起，背题默认展开）
   var ANNO_COLORS = ['#1f2937', '#c0392b', '#2563eb', '#0f766e', '#d97706', '#f4d03f'];
   var ANNO_SIZES = [1.8, 3.2, 5.2];
   var annoOn = false;
@@ -1447,7 +1448,7 @@
           '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
           '<button type="button" class="' + (study ? 'on' : '') + '" data-act="mode-study" aria-pressed="' + study + '">背题</button>' +
         '</div>' +
-        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '选完直接判分，答完看解析') + '</span>' +
+        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '选完直接判分，需要时点讲解看解析') + '</span>' +
       '</div>' +
       '<article class="qcard">' +
         '<div class="q-head">' +
@@ -1469,7 +1470,7 @@
         '</div>' +
         banner +
         (showAnswer
-          ? '<details class="explain" open><summary><span class="dot"></span>答案解析</summary>' + explanationHtml(q) + '</details>'
+          ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : study) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>'
           : '') +
         noteHtml(q) +
       '</article>' +
@@ -2410,6 +2411,11 @@
       case 'close-modal': closeModal(); break;
       case 'jump': jumpTo(Number(el.dataset.i)); break;
       case 'explain': openExplain(); break;
+      case 'toggle-explain': {
+        var det = el.closest ? el.closest('details') : null;
+        explainState = { qid: el.dataset.id, open: det ? !det.open : true };
+        break;
+      }
       case 'star': toggleStar(el.dataset.id); break;
       case 'anno-toggle': toggleAnno(); break;
       case 'anno-tool': setAnnoTool(el.dataset.tool); break;
