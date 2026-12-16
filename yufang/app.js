@@ -164,8 +164,8 @@
             var id = mapId(oldId);
             var a = raw.session.attempts[oldId];
             if (!id || !a || typeof a !== 'object') return;
-            var sel = String(a.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
-            if (sel && allById.get(id).options[sel]) ss.attempts[id] = { sel: sel, correct: sel === allById.get(id).answer };
+            var sel = cleanSel(a.sel, allById.get(id));
+            if (sel) ss.attempts[id] = { sel: sel, correct: sel === sortSel(allById.get(id).answer) };
           });
         }
         if (raw.session.counted && typeof raw.session.counted === 'object') {
@@ -294,8 +294,8 @@
             var id = mapId(oldId);
             var a = lg.attempts[oldId];
             if (!id || !a || typeof a !== 'object') return;
-            var sel = String(a.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
-            if (sel && allById.get(id).options[sel]) s.lastGroup.attempts[id] = { sel: sel, correct: sel === allById.get(id).answer };
+            var sel = cleanSel(a.sel, allById.get(id));
+            if (sel) s.lastGroup.attempts[id] = { sel: sel, correct: sel === sortSel(allById.get(id).answer) };
           });
         }
       }
@@ -371,10 +371,10 @@
           var q = xtById.get(id);
           var r = xr.records[id];
           if (!q || !r || typeof r !== 'object') return;
-          var sel = String(r.sel || '').replace(/[^A-E]/g, '').slice(0, 1);
-          if (!sel || !q.options[sel]) return;
+          var sel = cleanSel(r.sel, q);
+          if (!sel) return;
           var rec = {
-            sel: sel, correct: sel === q.answer,
+            sel: sel, correct: sel === sortSel(q.answer),
             streak: clamp(+r.streak || 0, 0, 2),
             inWrong: !!r.inWrong, mastered: !!r.mastered
           };
@@ -829,6 +829,24 @@
     save(); render();
   }
 
+  function multiDiffText(q, sel) {
+    var wrong = String(sel || '').split('').filter(function (k) { return String(q.answer).indexOf(k) < 0; });
+    var missed = String(q.answer).split('').filter(function (k) { return String(sel || '').indexOf(k) < 0; });
+    var parts = [];
+    if (wrong.length) parts.push('选错 ' + wrong.join(''));
+    if (missed.length) parts.push('漏选 ' + missed.join(''));
+    return parts.join('，');
+  }
+  function isMultiQ(q) { return !!q && (q.type === 'multi' || String(q.answer || '').length > 1); }
+  function sortSel(sel) { return String(sel || '').split('').sort().join(''); }
+  function cleanSel(sel, q) {
+    var out = '';
+    String(sel || '').replace(/[^A-G]/g, '').split('').forEach(function (k) {
+      if (q && q.options[k] && out.indexOf(k) < 0) out += k;
+    });
+    return sortSel(out);
+  }
+
   // ---------- 作答 ----------
   function tapOption(letter) {
     var s = state.session;
@@ -836,6 +854,34 @@
     if (s.study) return;
     var q = allById.get(s.ids[s.idx]);
     if (!q || !q.options[letter]) return;
+    cancelAutoNext();
+    if (isMultiQ(q)) {
+      if (!s.pending) s.pending = {};
+      var cur = s.pending[q.id];
+      if (cur === undefined) {
+        var r0 = s.fresh ? ((s.attempts || {})[q.id] || null) : record(q.id);
+        cur = r0 ? r0.sel : '';
+      }
+      cur = cur.indexOf(letter) >= 0 ? cur.replace(letter, '') : sortSel(cur + letter);
+      s.pending[q.id] = cur;
+      render();
+      return;
+    }
+    gradeSelection(q, letter);
+  }
+  function submitMulti() {
+    var s = state.session;
+    if (!s || s.study) return;
+    var q = allById.get(s.ids[s.idx]);
+    if (!q || !isMultiQ(q)) return;
+    var sel = cleanSel((s.pending || {})[q.id], q);
+    if (!sel) { toast('先选至少一个选项'); return; }
+    if (s.pending) delete s.pending[q.id];
+    gradeSelection(q, sel);
+  }
+  function gradeSelection(q, letter) {
+    var s = state.session;
+    if (!s) return;
     cancelAutoNext();
     var prev = record(q.id);
     var att = (s.attempts || {})[q.id];
@@ -845,7 +891,7 @@
     var inWrong = prev ? !!prev.inWrong : false;
     var mastered = prev ? !!prev.mastered : false;
     var counted = s.counted[q.id] || { inc: false };
-    var ok = letter === q.answer;
+    var ok = sortSel(letter) === sortSel(q.answer);
     var toastMsg = '';
     if (ok) {
       if (inWrong) {
@@ -1613,14 +1659,18 @@
     var study = !!s.study;
     var showAnswer = graded || study;
     var sel = r ? r.sel : '';
+    var multi = isMultiQ(q);
+    var pending = (!study && multi && s.pending && s.pending[q.id] !== undefined) ? s.pending[q.id] : null;
     var star = (s.bank === 'xt' ? state.xt.stars : state.stars).indexOf(q.id) >= 0;
     var letters = Object.keys(q.options).sort();
     var opts = letters.map(function (k) {
       var cls = 'opt';
-      if (showAnswer) {
-        if (k === q.answer) cls += ' correct';
-        else if (!study && sel === k) cls += ' wrong';
-        if (!study && sel === k) cls += ' picked';
+      if (pending !== null) {
+        if (pending.indexOf(k) >= 0) cls += ' selected';
+      } else if (showAnswer) {
+        if (String(q.answer).indexOf(k) >= 0) cls += ' correct';
+        else if (!study && sel.indexOf(k) >= 0) cls += ' wrong';
+        if (!study && sel.indexOf(k) >= 0) cls += ' picked';
       }
       return '<button type="button" class="' + cls + '" data-act="opt" data-k="' + k + '"' + (study ? ' disabled' : '') + '>' +
         '<span class="opt-key">' + k + '</span><span class="opt-text">' + esc(q.options[k]) + '</span></button>';
@@ -1634,7 +1684,7 @@
       banner = '<div class="result-banner ' + (r.correct ? 'ok' : 'bad') + '">' +
         '<span class="rb-icon">' + (r.correct ? '✓' : '×') + '</span>' +
         '<div>' + (r.correct ? '回答正确' : '回答不正确') +
-          '<span class="rb-sub">正确答案：' + esc(q.answer) + '　你的选择：' + esc(sel) + (r.correct ? '' : ' · 想改答案直接点其他选项') + '</span></div></div>';
+          '<span class="rb-sub">正确答案：' + esc(q.answer) + '　你的选择：' + esc(sel) + (r.correct ? '' : (multi ? ' · ' + multiDiffText(q, sel) + '，改选后点提交重新判分' : ' · 想改答案直接点其他选项')) + '</span></div></div>';
     }
 
     return '<div class="practice-top">' +
@@ -1651,11 +1701,11 @@
           '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
           '<button type="button" class="' + (study ? 'on' : '') + '" data-act="mode-study" aria-pressed="' + study + '">背题</button>' +
         '</div>' +
-        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '选完直接判分，需要时点讲解看解析') + '</span>' +
+        '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : (multi ? '多选选完点提交判分，需要时点讲解看解析' : '选完直接判分，需要时点讲解看解析')) + '</span>' +
       '</div>' +
       '<article class="qcard">' +
         '<div class="q-head">' +
-          '<span class="q-tag">单选题</span>' +
+          '<span class="q-tag">' + (multi ? '多选题' : (q.type === 'judge' ? '判断题' : '单选题')) + '</span>' +
           '<span class="q-chapter">' + esc(qChapterTitle(q)) + '</span>' +
           '<span class="q-tools">' +
             '<button type="button" class="q-tool' + (star ? ' on' : '') + '" data-act="star" data-id="' + q.id + '" aria-pressed="' + star + '">' +
@@ -1667,8 +1717,11 @@
         '</div>' +
         '<div class="q-anno-area">' +
           '<div class="q-stem">' + esc(q.stem) + '</div>' +
-          '<p class="q-hint">' + (study ? '背题模式：直接显示答案和解析，不记入做题记录' : '点选项直接判分 · 想改答案直接点其他选项，会重新判分') + '</p>' +
+          '<p class="q-hint">' + (study ? '背题模式：直接显示答案和解析，不记入做题记录' : (multi ? '多选题：点选全部正确选项后点「提交答案」判分，全对才算对' : '点选项直接判分 · 想改答案直接点其他选项，会重新判分')) + '</p>' +
           '<div class="options">' + opts + '</div>' +
+          (multi && !study
+            ? '<button type="button" class="btn primary block" data-act="submit-multi"' + (pending ? '' : ' disabled') + '>提交答案' + (pending ? '（已选 ' + esc(pending) + '）' : '') + '</button>'
+            : '') +
           '<canvas class="anno-canvas" data-qid="' + q.id + '" data-layer="q" aria-hidden="true"></canvas>' +
         '</div>' +
         banner +
@@ -2624,6 +2677,7 @@
         } else go('#/home');
         break;
       case 'opt': tapOption(el.dataset.k); break;
+      case 'submit-multi': submitMulti(); break;
       case 'next': goNext(); break;
       case 'prev': goPrev(); break;
       case 'sheet': openSheet(); break;
