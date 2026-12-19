@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'zhenduan-review-v1';
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -869,6 +869,43 @@
       '<div class="quiz-ch-list">' + rows + '</div>';
   }
 
+  // ---------- 解析排版（四段式：正确答案/核心机制/逐项分析/记忆点） ----------
+  function parseExplanation(text) {
+    var lines = String(text || '').split(/\n+/).map(function (t) { return t.trim(); }).filter(Boolean);
+    var known = ['正确答案', '核心机制', '逐项分析', '记忆点', '版本提示', '解析'];
+    var secs = [];
+    var cur = null;
+    lines.forEach(function (line) {
+      var m = line.match(/^([^：:。]{1,14})[：:]\s*(.*)$/);
+      var title = null;
+      if (m) {
+        for (var i = 0; i < known.length; i++) {
+          if (m[1].indexOf(known[i]) === 0) { title = m[1]; break; }
+        }
+      }
+      if (title) {
+        cur = { title: title, body: m[2] };
+        secs.push(cur);
+      } else if (cur) {
+        cur.body += (cur.body ? '\n' : '') + line;
+      } else {
+        cur = { title: '解析', body: line };
+        secs.push(cur);
+      }
+    });
+    return secs;
+  }
+  function explanationHtml(q) {
+    return '<div class="explain-body">' + parseExplanation(q.explain).map(function (s) {
+      if (s.title.indexOf('正确答案') === 0) {
+        return '<div class="ans-chip">正确答案 · ' + esc(s.body) + '</div>';
+      }
+      var warn = s.title.indexOf('版本提示') === 0;
+      return '<div class="ex-sec' + (warn ? ' warn' : '') + '"><div class="ex-h">' + esc(s.title) + '</div>' +
+        '<div class="ex-b">' + esc(s.body) + '</div></div>';
+    }).join('') + '</div>';
+  }
+
   var explainState = null; // {qid, open} 本题解析展开状态，换题重置（刷题默认收起，背题默认展开）
 
   // ---------- 自测进行页 ----------
@@ -937,7 +974,7 @@
         '<p class="q-hint">' + (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : '点选项直接判分 · 键盘 1–5 也能选')) + '</p>' +
         '<div class="options">' + opts + '</div>' +
         banner +
-        (show ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary><div class="explain-body">' + esc(q.explain) + '</div></details>' : '') +
+        (show ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
         (show ? '<p class="q-source">题目据 PPT 编写 · 第 ' + q.ch + ' 章 · 非老师原题</p>' : '') +
       '</article>' +
       '<div class="p-nav">' +
