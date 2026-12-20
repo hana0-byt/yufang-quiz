@@ -135,6 +135,7 @@
     .subject.zhenduan { --accent: #1f5f8b; --accent-soft: #e1edf7; --mark-ink: #fff; }
     .subject.yufang { --accent: #0e7c74; --accent-soft: #dff1ed; --mark-ink: #fff; }
     .subject.jineng { --accent: #5b4b8a; --accent-soft: #ece8f6; --mark-ink: #fff; }
+    .subject.language { --accent: #a85b12; --accent-soft: #f6e8d5; --mark-ink: #fff; }
     .sub-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
     .sub-mark {
       width: 58px; height: 58px; flex: none; border-radius: 17px; display: grid; place-items: center;
@@ -187,6 +188,7 @@
       .subject.zhenduan { --accent: #7fb6e6; --accent-soft: #17324a; --mark-ink: #06121e; }
       .subject.yufang { --accent: #58c8b8; --accent-soft: #12332d; --mark-ink: #07201c; }
       .subject.jineng { --accent: #b3a2ee; --accent-soft: #2a2444; --mark-ink: #171229; }
+      .subject.language { --accent: #e8b06a; --accent-soft: #3a2c17; --mark-ink: #241a08; }
       :focus-visible { outline-color: #e78b99; }
     }
     @media (prefers-color-scheme: light) {
@@ -264,7 +266,7 @@
             <a class="btn btn-ghost-light" href="#subjects">看看课程格子</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><b id="open-count">4</b> 门已开放</span>
+            <span class="hero-chip"><b id="open-count">5</b> 门已开放</span>
             <span class="hero-chip">不用注册 · 进度存本机</span>
           </div>
         </div>
@@ -276,7 +278,7 @@
             <div class="eyebrow">COURSES</div>
             <h2 id="subjects-title">课程格子</h2>
           </div>
-          <p><b id="subject-count">4</b> 格 · 点击进入 · 进度自动记在自己的浏览器里</p>
+          <p><b id="subject-count">5</b> 格 · 点击进入 · 进度自动记在自己的浏览器里</p>
         </div>
 
         <div class="subject-grid">
@@ -351,6 +353,24 @@
             </div>
             <div class="sub-foot"><span>刷题 · 讲解 · 模拟考 · Muse 制作</span><span class="enter">进入刷题 →</span></div>
           </a>
+
+          <a class="subject language" href="./language/" aria-label="进入日常语言成长中心">
+            <div class="sub-top">
+              <div class="sub-mark" aria-hidden="true">言</div>
+              <span class="sub-status">已开放</span>
+            </div>
+            <div class="sub-kicker">DAILY LANGUAGE LAB</div>
+            <h2>日常语言成长中心</h2>
+            <p class="sub-desc">从生活场景学英语和日语，再练中文口头表达：点咖啡、便利店、问路、接话聊天。课程、练习、收藏和学习记录都在，AI 对话练习在 Muse 空间里。</p>
+            <div class="sub-progress">
+              <div class="sub-bar"><i id="language-bar"></i></div>
+              <div class="sub-progress-text">
+                <span id="language-done">已学 0 / 16 课</span>
+                <span id="language-extra">收藏 0 句</span>
+              </div>
+            </div>
+            <div class="sub-foot"><span>英语 · 日语 · 中文表达</span><span class="enter">进入学习 →</span></div>
+          </a>
         </div>
       </section>
 
@@ -402,9 +422,10 @@
       var ZHENDUAN_KEY = 'zhenduan-review-v1';
       var YUFANG_KEY = 'yufang-quiz-v2';
       var JINENG_KEY = 'jineng-quiz-share-v1';
+      var LANGUAGE_KEY = 'daily-language-lab-v1';
       var PATHO_TOTAL = 139, PATHO_CHAPTERS = 12, PATHO_RECITE = 208,
         ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_RECITE = 234,
-        YUFANG_TOTAL = 397, JINENG_TOTAL = 196;
+        YUFANG_TOTAL = 397, JINENG_TOTAL = 196, LANGUAGE_TOTAL = 16;
 
       function read(key) {
         try {
@@ -469,6 +490,11 @@
         var j = read(JINENG_KEY) || {};
         var jDone = countKeys(j.records);
         var jWrong = countWrong(j.records);
+        var lang = read(LANGUAGE_KEY) || {};
+        var lDone = countKeys(lang.done);
+        setText('language-done', '已学 ' + Math.min(lDone, LANGUAGE_TOTAL) + ' / ' + LANGUAGE_TOTAL + ' 课');
+        setText('language-extra', '收藏 ' + (Array.isArray(lang.favs) ? lang.favs.length : 0) + ' 句');
+        setBar('language-bar', percent(lDone, LANGUAGE_TOTAL));
         setText('jineng-done', '已做 ' + Math.min(jDone, JINENG_TOTAL) + ' / ' + JINENG_TOTAL + ' 题');
         setText('jineng-extra', '错题本 ' + jWrong + ' 题');
         setBar('jineng-bar', percent(jDone, JINENG_TOTAL));
