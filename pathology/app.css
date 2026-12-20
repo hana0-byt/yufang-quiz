@@ -658,3 +658,6 @@ mark { background: #ffe389; color: #3a2a00; border-radius: 3px; padding: 0 2px; 
 .kp-picker { align-items: stretch; }
 .kp-select { flex: 1 1 260px; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 14px; }
 button.weak-row { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+
+.q-tag.ext{background:#f3e8d8;color:#8a5a1d;border:1px solid #e0c9a0}
+@media (prefers-color-scheme:dark){.q-tag.ext{background:#3a2f1c;color:#e8c98a;border-color:#5c4a26}}

@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -81,7 +81,7 @@
   function fmtDate(ts) { var d = new Date(ts); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
   // ---------- 题型/难度元数据 ----------
   var TYPE_LABEL = { single: '单选题', multi: '多选题', judge: '判断题', case: '病例分析题', morph: '形态识别题', compare: '鉴别对比题', mechanism: '机制分析题' };
-  var DIFF_LABEL = { A: 'A 基础', B: 'B 中等', C: 'C 偏难' };
+  var DIFF_LABEL = { A: 'A 基础记忆', B: 'B 理解应用', C: 'C 综合分析' };
   var KEY_CHAPTERS = [1, 3, 4, 5, 6, 7, 8, 10, 11];
   function isMulti(q) { return Array.isArray(q.answer); }
   function answerSet(q) { return isMulti(q) ? q.answer.slice() : [q.answer]; }
@@ -97,7 +97,8 @@
     return arr.length > 0 && arr.every(function (k) { return isFinite(k) && k >= 0 && k < q.options.length; });
   }
   function normSel(sel) { return Array.isArray(sel) ? sel.map(Number) : Number(sel); }
-  function isKeyQuestion(q) { return KEY_CHAPTERS.indexOf(q.ch) >= 0 && q.diff !== 'A'; }
+  function isKeyQuestion(q) { return !q.ext && KEY_CHAPTERS.indexOf(q.ch) >= 0 && q.diff !== 'A'; }
+  function isExt(q) { return !!q.ext; }
   function kpStats() {
     var map = {};
     QUIZ.forEach(function (q) {
@@ -521,6 +522,11 @@
     if (!ids.length) { toast('这个难度还没有题'); return; }
     startSession(shuffle(ids), DIFF_LABEL[diff] + '专项训练', { kind: 'diff' });
   }
+  function startExt() {
+    var ids = QUIZ.filter(isExt).map(function (q) { return q.id; });
+    if (!ids.length) { toast('还没有拓展题'); return; }
+    startSession(shuffle(ids), '拓展练习（超 PPT 范围 · 期末模拟不含）', { kind: 'ext' });
+  }
   function startKey() {
     var ids = QUIZ.filter(isKeyQuestion).map(function (q) { return q.id; });
     startSession(shuffle(ids), '重点知识专项（核心/重点章 B/C 级）', { kind: 'key' });
@@ -531,13 +537,18 @@
     startSession(shuffle(ids), '知识点 · ' + kp, { kind: 'kp' });
   }
   function startExam() {
-    // 模拟期末：50 题，按章题量比例分层抽样，60 分钟，交卷统一判分记入
-    var total = QUIZ.length, target = Math.min(50, total), picked = [];
+    // 模拟期末：50 题，按章题量比例分层抽样，60 分钟，交卷统一判分记入；默认排除拓展题（超 PPT 范围）
+    var examPool = QUIZ.filter(function (q) { return !q.ext; });
+    var total = examPool.length, target = Math.min(50, total), picked = [];
     CHAPTERS.forEach(function (ch) {
-      var pool = shuffle(QUIZ.filter(function (q) { return q.ch === ch.i; }).map(function (q) { return q.id; }));
+      var pool = shuffle(examPool.filter(function (q) { return q.ch === ch.i; }).map(function (q) { return q.id; }));
       var n = Math.max(1, Math.round(pool.length / total * target));
       picked = picked.concat(pool.slice(0, n));
     });
+    if (picked.length < target) { // 分层取整不足时从剩余非拓展题补足
+      var rest = shuffle(examPool.filter(function (q) { return picked.indexOf(q.id) < 0; }).map(function (q) { return q.id; }));
+      picked = picked.concat(rest.slice(0, target - picked.length));
+    }
     picked = shuffle(picked).slice(0, target);
     startSession(picked, '模拟期末考试（' + picked.length + ' 题 · 60 分钟）', { kind: 'exam', exam: true });
   }
@@ -950,17 +961,18 @@
     var keyCount = QUIZ.filter(isKeyQuestion).length;
     var actions = '<div class="quiz-actions">' +
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
-      '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟）</button>' +
+      '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 不含拓展）</button>' +
+      '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
       '<button type="button" class="btn" data-act="start-wrong"' + (w.book ? '' : ' disabled') + '>只刷错题（' + w.book + '）</button>' +
       '<button type="button" class="btn" data-act="start-star"' + (stars ? '' : ' disabled') + '>刷收藏（' + stars + '）</button>' +
     '</div>' +
-    '<div class="section-title"><h2>按难度专项</h2><span>A 基础约三成 · B 中等约五成 · C 偏难约两成</span></div>' +
+    '<div class="section-title"><h2>按难度专项</h2><span>A 基础记忆 · B 理解应用 · C 综合分析（2026-12-20 按认知层级重校准）</span></div>' +
     '<div class="quiz-actions">' +
-      '<button type="button" class="btn" data-act="start-diff" data-diff="A">A 基础（' + diffCount.A + '）</button>' +
-      '<button type="button" class="btn" data-act="start-diff" data-diff="B">B 中等（' + diffCount.B + '）</button>' +
-      '<button type="button" class="btn" data-act="start-diff" data-diff="C">C 偏难（' + diffCount.C + '）</button>' +
+      '<button type="button" class="btn" data-act="start-diff" data-diff="A">A 基础记忆（' + diffCount.A + '）</button>' +
+      '<button type="button" class="btn" data-act="start-diff" data-diff="B">B 理解应用（' + diffCount.B + '）</button>' +
+      '<button type="button" class="btn" data-act="start-diff" data-diff="C">C 综合分析（' + diffCount.C + '）</button>' +
     '</div>' +
     '<div class="section-title"><h2>按知识点刷</h2><span>选一个二级知识点集中练</span></div>' +
     '<div class="quiz-actions kp-picker">' +
@@ -1103,6 +1115,7 @@
         '<div class="q-head">' +
           '<span class="q-tag">' + qType + '</span>' +
           (q.diff ? '<span class="q-tag diff">' + esc(DIFF_LABEL[q.diff] || q.diff) + '</span>' : '') +
+          (q.ext ? '<span class="q-tag ext">拓展</span>' : '') +
           '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '') + '</span>' +
           '<span class="q-tools">' +
             '<button type="button" class="q-tool' + (star ? ' on' : '') + '" data-act="star" aria-pressed="' + star + '">' +
@@ -1706,6 +1719,7 @@
       case 'start-diff': startDiff(ds.diff); break;
       case 'start-key': startKey(); break;
       case 'start-exam': startExam(); break;
+      case 'start-ext': startExt(); break;
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
       case 'start-kp-name': startKp(ds.kp); break;
       case 'submit-multi': submitMulti(); break;
