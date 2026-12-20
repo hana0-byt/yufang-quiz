@@ -649,3 +649,12 @@ mark { background: #ffe389; color: #3a2a00; border-radius: 3px; padding: 0 2px; 
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
 .switch[aria-checked="true"] { background: var(--brand, #0f766e); }
 .switch[aria-checked="true"]::after { left: 22px; }
+
+/* 题库扩充 v1.1.0：多选/难度/知识点 */
+.q-tag.diff { background: var(--surface-2); color: var(--muted); }
+.opt.draft { border-color: var(--brand); background: var(--brand-soft); font-weight: 700; }
+.opt.draft .opt-key { background: var(--brand); color: #fff; }
+.multi-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; font-size: 13.5px; color: var(--muted); }
+.kp-picker { align-items: stretch; }
+.kp-select { flex: 1 1 260px; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 14px; }
+button.weak-row { width: 100%; text-align: left; font: inherit; cursor: pointer; }

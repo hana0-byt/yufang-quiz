@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.0.2';
+  var VERSION = '1.1.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -79,6 +79,41 @@
   function todayKey() { return dateKey(new Date()); }
   function letter(k) { return 'ABCDE'[k] || '?'; }
   function fmtDate(ts) { var d = new Date(ts); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  // ---------- 题型/难度元数据 ----------
+  var TYPE_LABEL = { single: '单选题', multi: '多选题', judge: '判断题', case: '病例分析题', morph: '形态识别题', compare: '鉴别对比题', mechanism: '机制分析题' };
+  var DIFF_LABEL = { A: 'A 基础', B: 'B 中等', C: 'C 偏难' };
+  var KEY_CHAPTERS = [1, 3, 4, 5, 6, 7, 8, 10, 11];
+  function isMulti(q) { return Array.isArray(q.answer); }
+  function answerSet(q) { return isMulti(q) ? q.answer.slice() : [q.answer]; }
+  function selSet(sel) { return Array.isArray(sel) ? sel.slice() : [sel]; }
+  function isCorrect(q, sel) {
+    var a = answerSet(q).slice().sort(function (x, y) { return x - y; });
+    var b = selSet(sel).slice().sort(function (x, y) { return x - y; });
+    return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
+  }
+  function lettersOf(sel) { return selSet(sel).slice().sort(function (x, y) { return x - y; }).map(letter).join(''); }
+  function validSel(q, sel) {
+    var arr = selSet(sel);
+    return arr.length > 0 && arr.every(function (k) { return isFinite(k) && k >= 0 && k < q.options.length; });
+  }
+  function normSel(sel) { return Array.isArray(sel) ? sel.map(Number) : Number(sel); }
+  function isKeyQuestion(q) { return KEY_CHAPTERS.indexOf(q.ch) >= 0 && q.diff !== 'A'; }
+  function kpStats() {
+    var map = {};
+    QUIZ.forEach(function (q) {
+      var kp = q.kp || '未标注';
+      if (!map[kp]) map[kp] = { kp: kp, ch: q.ch, total: 0, done: 0, good: 0, wrong: 0 };
+      map[kp].total++;
+      var r = state.records[q.id];
+      if (r) { map[kp].done++; if (r.correct) map[kp].good++; if (r.inWrong) map[kp].wrong++; }
+    });
+    return Object.keys(map).map(function (k) { return map[k]; });
+  }
+  function weakKps(ci, limit) {
+    return kpStats().filter(function (x) { return (ci == null || x.ch === ci) && x.done > 0 && (x.wrong > 0 || x.good / x.done < 0.6); })
+      .sort(function (a, b) { return (b.wrong - a.wrong) || ((a.good / a.done) - (b.good / b.done)); })
+      .slice(0, limit || 2);
+  }
 
   var ICONS = {
     star: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17 6.8 19.7l1-5.9L3.5 9.7l5.9-.8L12 3.5Z"/>',
@@ -136,10 +171,10 @@
       Object.keys(raw.records).forEach(function (id) {
         var q = byId.get(id), r = raw.records[id];
         if (!q || !r || typeof r !== 'object') return;
-        var sel = Number(r.sel);
-        if (!isFinite(sel) || sel < 0 || sel >= q.options.length) return;
+        var sel = normSel(r.sel);
+        if (!validSel(q, sel)) return;
         s.records[id] = {
-          sel: sel, correct: sel === q.answer,
+          sel: sel, correct: isCorrect(q, sel),
           streak: clamp(Number(r.streak) || 0, 0, 2),
           inWrong: !!r.inWrong, mastered: !!r.mastered
         };
@@ -203,15 +238,23 @@
           study: !!raw.session.study,
           answers: {},
           answered: {},
+          drafts: {},
+          exam: !!raw.session.exam,
+          deadline: Number(raw.session.deadline) || null,
           startedAt: Number(raw.session.startedAt) || Date.now()
         };
         Object.keys(raw.session.answers || {}).forEach(function (id) {
           var q = byId.get(id), a = raw.session.answers[id];
           if (!q || !a || typeof a !== 'object') return;
-          var sel = Number(a.sel);
-          if (!isFinite(sel) || sel < 0 || sel >= q.options.length) return;
-          ses.answers[id] = { sel: sel, correct: sel === q.answer };
+          var sel = normSel(a.sel);
+          if (!validSel(q, sel)) return;
+          ses.answers[id] = { sel: sel, correct: isCorrect(q, sel) };
           ses.answered[id] = true;
+        });
+        Object.keys(raw.session.drafts || {}).forEach(function (id) {
+          var q2 = byId.get(id);
+          if (!q2 || !Array.isArray(raw.session.drafts[id])) return;
+          ses.drafts[id] = raw.session.drafts[id].map(Number).filter(function (k) { return k >= 0 && k < q2.options.length; });
         });
         s.session = ses;
       }
@@ -238,8 +281,8 @@
         Object.keys(raw.lastGroup.answers || {}).forEach(function (id) {
           var q = byId.get(id), a = raw.lastGroup.answers[id];
           if (!q || !a) return;
-          var sel = Number(a.sel);
-          if (isFinite(sel) && sel >= 0 && sel < q.options.length) lg.answers[id] = { sel: sel, correct: sel === q.answer };
+          var sel = normSel(a.sel);
+          if (validSel(q, sel)) lg.answers[id] = { sel: sel, correct: isCorrect(q, sel) };
         });
         s.lastGroup = lg;
       }
@@ -369,7 +412,7 @@
   // ---------- 作答与背诵记录 ----------
   function applyRecord(q, selected) {
     var old = state.records[q.id] || null;
-    var correct = selected === q.answer;
+    var correct = isCorrect(q, selected);
     var rec;
     if (!correct) {
       rec = { sel: selected, correct: false, streak: 0, inWrong: true, mastered: false };
@@ -385,17 +428,38 @@
     state.records[q.id] = rec;
     addDaily('q', q.id);
   }
+  function gradeCurrent(sel) {
+    var s = state.session; if (!s) return;
+    var q = byId.get(s.ids[s.idx]); if (!q) return;
+    s.answers[q.id] = { sel: sel, correct: isCorrect(q, sel) };
+    s.answered[q.id] = true;
+    if (s.drafts) delete s.drafts[q.id];
+    if (!s.exam) applyRecord(q, sel); // 模拟考试交卷时统一记入，避免中途污染
+    save();
+    render();
+  }
   function pickOption(k) {
     var s = state.session; if (!s) return;
     var q = byId.get(s.ids[s.idx]); if (!q) return;
     if (s.study) return;
     if (s.answered[q.id]) return;
     if (!isFinite(k) || k < 0 || k >= q.options.length) return;
-    s.answers[q.id] = { sel: k, correct: k === q.answer };
-    s.answered[q.id] = true;
-    applyRecord(q, k);
-    save();
-    render();
+    if (isMulti(q)) {
+      s.drafts = s.drafts || {};
+      var d = s.drafts[q.id] || [];
+      var at = d.indexOf(k);
+      if (at >= 0) d.splice(at, 1); else d.push(k);
+      s.drafts[q.id] = d;
+      save(); render(); return;
+    }
+    gradeCurrent(k);
+  }
+  function submitMulti() {
+    var s = state.session; if (!s) return;
+    var q = byId.get(s.ids[s.idx]); if (!q || !isMulti(q) || s.study || s.answered[q.id]) return;
+    var d = (s.drafts && s.drafts[q.id]) || [];
+    if (!d.length) { toast('先选至少一项'); return; }
+    gradeCurrent(d.slice().sort(function (a, b) { return a - b; }));
   }
   function markCard(id, known) {
     var c = state.cards[id] || { seen: false, known: false, reviews: 0 };
@@ -419,6 +483,9 @@
       study: !!opts.study,
       answers: {},
       answered: {},
+      drafts: {},
+      exam: !!opts.exam,
+      deadline: opts.exam ? Date.now() + 60 * 60 * 1000 : null,
       startedAt: Date.now()
     };
     save();
@@ -449,8 +516,39 @@
     if (!ids.length) { toast('还没有收藏题目'); return; }
     startSession(ids.slice(), '收藏题目', { kind: 'star' });
   }
+  function startDiff(diff) {
+    var ids = QUIZ.filter(function (q) { return q.diff === diff; }).map(function (q) { return q.id; });
+    if (!ids.length) { toast('这个难度还没有题'); return; }
+    startSession(shuffle(ids), DIFF_LABEL[diff] + '专项训练', { kind: 'diff' });
+  }
+  function startKey() {
+    var ids = QUIZ.filter(isKeyQuestion).map(function (q) { return q.id; });
+    startSession(shuffle(ids), '重点知识专项（核心/重点章 B/C 级）', { kind: 'key' });
+  }
+  function startKp(kp) {
+    var ids = QUIZ.filter(function (q) { return q.kp === kp; }).map(function (q) { return q.id; });
+    if (!ids.length) { toast('这个知识点还没有题'); return; }
+    startSession(shuffle(ids), '知识点 · ' + kp, { kind: 'kp' });
+  }
+  function startExam() {
+    // 模拟期末：50 题，按章题量比例分层抽样，60 分钟，交卷统一判分记入
+    var total = QUIZ.length, target = Math.min(50, total), picked = [];
+    CHAPTERS.forEach(function (ch) {
+      var pool = shuffle(QUIZ.filter(function (q) { return q.ch === ch.i; }).map(function (q) { return q.id; }));
+      var n = Math.max(1, Math.round(pool.length / total * target));
+      picked = picked.concat(pool.slice(0, n));
+    });
+    picked = shuffle(picked).slice(0, target);
+    startSession(picked, '模拟期末考试（' + picked.length + ' 题 · 60 分钟）', { kind: 'exam', exam: true });
+  }
   function finishSession() {
     var s = state.session; if (!s) return;
+    if (s.exam) {
+      s.ids.forEach(function (id) {
+        var a = s.answers[id], q = byId.get(id);
+        if (a && q) applyRecord(q, a.sel);
+      });
+    }
     state.lastGroup = {
       ids: s.ids.slice(), title: s.title, study: !!s.study,
       answers: s.study ? {} : s.answers
@@ -836,7 +934,7 @@
   function viewQuizHub() {
     var roll = quizRollup(), w = wrongInfo(), unseen = unseenIds().length, stars = starIds().length;
     var head = '<div class="page-head"><span class="eyebrow">自测刷题</span><h1>拿自编题检查自己</h1>' +
-      '<p>这里的题是照 PPT 编的，用来检查检索和易混点，不是老师题库，也不押原题。每题首次作答记分，答完立即看解析。</p></div>';
+      '<p>这里的题是自编题，用来检查检索和易混点，不是老师题库，也不押原题。含单选、多选（全对才对）、判断、病例、形态识别、鉴别与机制题；每题标注章节、知识点与难度。</p></div>';
     var panel = '<div class="progress-card">' +
       '<div class="stats-row">' +
         '<div class="stat"><b>' + QUIZ.length + '</b><span>自测题</span></div>' +
@@ -847,18 +945,40 @@
       '<div class="bar"><i style="width:' + (roll.total ? Math.round(roll.done / roll.total * 100) : 0) + '%"></i></div>' +
       '<div class="bar-label">未做 ' + unseen + ' 题 · 收藏 ' + stars + ' 题 · 连对 2 次自动移出错题本</div>' +
     '</div>';
+    var diffCount = { A: 0, B: 0, C: 0 };
+    QUIZ.forEach(function (q) { if (diffCount[q.diff] != null) diffCount[q.diff]++; });
+    var keyCount = QUIZ.filter(isKeyQuestion).length;
     var actions = '<div class="quiz-actions">' +
-      '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全部随机自测（' + QUIZ.length + ' 题）</button>' +
+      '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
+      '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟）</button>' +
+      '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
       '<button type="button" class="btn" data-act="start-wrong"' + (w.book ? '' : ' disabled') + '>只刷错题（' + w.book + '）</button>' +
       '<button type="button" class="btn" data-act="start-star"' + (stars ? '' : ' disabled') + '>刷收藏（' + stars + '）</button>' +
+    '</div>' +
+    '<div class="section-title"><h2>按难度专项</h2><span>A 基础约三成 · B 中等约五成 · C 偏难约两成</span></div>' +
+    '<div class="quiz-actions">' +
+      '<button type="button" class="btn" data-act="start-diff" data-diff="A">A 基础（' + diffCount.A + '）</button>' +
+      '<button type="button" class="btn" data-act="start-diff" data-diff="B">B 中等（' + diffCount.B + '）</button>' +
+      '<button type="button" class="btn" data-act="start-diff" data-diff="C">C 偏难（' + diffCount.C + '）</button>' +
+    '</div>' +
+    '<div class="section-title"><h2>按知识点刷</h2><span>选一个二级知识点集中练</span></div>' +
+    '<div class="quiz-actions kp-picker">' +
+      '<select id="kp-select" class="kp-select" aria-label="选择知识点">' +
+      kpStats().sort(function (a, b) { return (a.ch - b.ch) || a.kp.localeCompare(b.kp, 'zh'); }).map(function (x) {
+        return '<option value="' + esc(x.kp) + '">第 ' + x.ch + ' 章 · ' + esc(x.kp) + '（' + x.total + ' 题' + (x.done ? ' · 已做 ' + x.done : '') + '）</option>';
+      }).join('') + '</select>' +
+      '<button type="button" class="btn" data-act="start-kp">开始刷这个知识点</button>' +
     '</div>';
     var rows = CHAPTERS.map(function (ch) {
       var st = chapterStats(ch.i);
+      var weak = weakKps(ch.i, 2);
       return '<div class="quiz-ch-row">' +
         '<a class="quiz-ch-main" href="#/learn?ch=' + ch.i + '"><span class="ch-num">' + pad2(ch.i) + '</span>' +
           '<span class="ch-main"><span class="ch-name">' + esc(ch.title) + '</span>' +
-          '<span class="ch-meta">' + st.total + ' 题 · 已做 ' + st.done + (st.done ? ' · 正确率 ' + st.acc + '%' : '') + '</span></span></a>' +
+          '<span class="ch-bar"><i style="width:' + (st.total ? Math.round(st.done / st.total * 100) : 0) + '%"></i></span>' +
+          '<span class="ch-meta">已完成 ' + st.done + '/' + st.total + ' 题' + (st.done ? ' · 正确率 ' + st.acc + '%' : '') +
+          (weak.length ? ' · 薄弱知识点：' + weak.map(function (x) { return esc(x.kp); }).join('、') : '') + '</span></span></a>' +
         '<div class="quiz-ch-actions">' +
           '<button type="button" class="btn small primary" data-act="start-chapter-quiz" data-ch="' + ch.i + '">自测</button>' +
           '<button type="button" class="btn small" data-act="start-chapter-study" data-ch="' + ch.i + '">背选择题</button>' +
@@ -924,12 +1044,18 @@
     var answeredCount = 0;
     s.ids.forEach(function (id) { if (s.answered[id]) answeredCount++; });
 
+    var exam = !!s.exam;
+    var reveal = show && !exam; // 模拟考试交卷前不显示对错与解析
+    var draft = (s.drafts && s.drafts[q.id]) || [];
+    var correctSet = answerSet(q), pickedSet = ans ? selSet(ans.sel) : draft;
     var opts = q.options.map(function (text, k) {
       var cls = 'opt';
-      if (show) {
-        if (k === q.answer) cls += ' correct';
-        else if (!study && ans && k === ans.sel) cls += ' wrong';
-        if (!study && ans && k === ans.sel) cls += ' picked';
+      if (reveal) {
+        if (correctSet.indexOf(k) >= 0) cls += ' correct';
+        else if (!study && pickedSet.indexOf(k) >= 0) cls += ' wrong';
+        if (!study && pickedSet.indexOf(k) >= 0) cls += ' picked';
+      } else if (pickedSet.indexOf(k) >= 0) {
+        cls += ' picked draft';
       }
       return '<button type="button" class="' + cls + '" data-act="opt" data-k="' + k + '"' +
         ((study || answered) ? ' disabled' : '') + '>' +
@@ -938,44 +1064,58 @@
 
     var banner = '';
     if (study) {
-      banner = '<div class="result-banner ok"><span class="rb-icon">✓</span><div>正确答案：' + letter(q.answer) +
+      banner = '<div class="result-banner ok"><span class="rb-icon">✓</span><div>正确答案：' + lettersOf(q.answer) +
         '<span class="rb-sub">背题模式 · 直接看答案和解析，不记入做题记录</span></div></div>';
-    } else if (answered) {
+    } else if (answered && !exam) {
       banner = '<div class="result-banner ' + (ans.correct ? 'ok' : 'bad') + '">' +
         '<span class="rb-icon">' + (ans.correct ? '✓' : '×') + '</span><div>' + (ans.correct ? '回答正确' : '回答不正确') +
-        '<span class="rb-sub">正确答案：' + letter(q.answer) + '　你的选择：' + letter(ans.sel) + '　本题首次作答已记分</span></div></div>';
+        '<span class="rb-sub">正确答案：' + lettersOf(q.answer) + '　你的选择：' + lettersOf(ans.sel) + '　本题首次作答已记分</span></div></div>';
+    } else if (answered && exam) {
+      banner = '<div class="result-banner"><span class="rb-icon">✓</span><div>已作答<span class="rb-sub">模拟考试交卷后统一判分并显示解析</span></div></div>';
+    }
+    var multiBar = '';
+    if (isMulti(q) && !study && !answered) {
+      multiBar = '<div class="multi-bar"><span>多选题：点选所有正确项，全对才得分（已选 ' + draft.length + ' 项）</span>' +
+        '<button type="button" class="btn small primary" data-act="submit-multi"' + (draft.length ? '' : ' disabled') + '>提交答案</button></div>';
+    }
+    var examLeft = '';
+    if (exam && s.deadline) {
+      var mins = Math.max(0, Math.ceil((s.deadline - Date.now()) / 60000));
+      examLeft = '<span>剩余约 ' + mins + ' 分钟</span>';
     }
 
-    var qType = q.type === 'judge' ? '判断题' : '单选题';
+    var qType = TYPE_LABEL[q.type] || (isMulti(q) ? '多选题' : '单选题');
     return '<div class="practice-top">' +
         '<button type="button" class="p-back" data-act="to-home">' + icon('left') + '首页</button>' +
         '<div class="p-title">' + esc(s.title) + '</div>' +
         '<button type="button" class="p-sheet" data-act="sheet">' + icon('list') + '题号 ' + (s.idx + 1) + '/' + total + '</button>' +
       '</div>' +
       '<div class="progress"><i style="width:' + Math.round((s.idx + 1) / total * 100) + '%"></i></div>' +
-      '<div class="p-meta"><span>第 ' + (s.idx + 1) + ' / ' + total + ' 题</span><span>已答 ' + answeredCount + ' / ' + total + '</span></div>' +
-      '<div class="mode-row">' +
+      '<div class="p-meta"><span>第 ' + (s.idx + 1) + ' / ' + total + ' 题</span>' + examLeft + '<span>已答 ' + answeredCount + ' / ' + total + '</span></div>' +
+      (exam ? '' : '<div class="mode-row">' +
         '<div class="seg mode-seg" role="group" aria-label="练习模式">' +
           '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
           '<button type="button" class="' + (study ? 'on' : '') + '" data-act="mode-study" aria-pressed="' + study + '">背题</button>' +
         '</div>' +
         '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '每题首次作答记分，选完直接判分，需要时点讲解看解析') + '</span>' +
-      '</div>' +
+      '</div>') +
       '<article class="qcard">' +
         '<div class="q-head">' +
           '<span class="q-tag">' + qType + '</span>' +
-          '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + '</span>' +
+          (q.diff ? '<span class="q-tag diff">' + esc(DIFF_LABEL[q.diff] || q.diff) + '</span>' : '') +
+          '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '') + '</span>' +
           '<span class="q-tools">' +
             '<button type="button" class="q-tool' + (star ? ' on' : '') + '" data-act="star" aria-pressed="' + star + '">' +
               icon('star') + (star ? '已收藏' : '收藏') + '</button>' +
           '</span>' +
         '</div>' +
         '<div class="q-stem">' + esc(q.q) + '</div>' +
-        '<p class="q-hint">' + (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : '点选项直接判分 · 键盘 1–5 也能选')) + '</p>' +
+        '<p class="q-hint">' + (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
         '<div class="options">' + opts + '</div>' +
+        multiBar +
         banner +
-        (show ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
-        (show ? '<p class="q-source">题目据 PPT 编写 · 第 ' + q.ch + ' 章 · 非老师原题</p>' : '') +
+        (reveal ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
+        (reveal ? '<p class="q-source">自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>' : '') +
       '</article>' +
       '<div class="p-nav">' +
         '<button type="button" class="btn ghost" data-act="prev"' + (s.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
@@ -1009,9 +1149,10 @@
       else { bad++; badIds.push(id); }
     });
     var pct = total ? Math.round(good / total * 100) : 0;
+    var isExam = /模拟期末考试/.test(g.title || '');
     return '<div class="page-head"><span class="eyebrow">本组小结</span><h1>' + (bad === 0 && none === 0 ? '全对，漂亮。' : '这一组结束了') + '</h1><p>' + esc(g.title) + ' · 共 ' + total + ' 题</p></div>' +
       '<div class="done-card"><div class="done-ring" style="--p:' + pct + '"><b>' + pct + '<small>正确率</small></b></div>' +
-      '<h2>' + (bad === 0 && none === 0 ? '全部答对' : '把错的那几道再过一遍') + '</h2>' +
+      '<h2>' + (isExam ? '模拟期末成绩：答对 ' + good + ' / ' + total + ' 题' : (bad === 0 && none === 0 ? '全部答对' : '把错的那几道再过一遍')) + '</h2>' +
       '<p>' + esc(g.title) + ' · 正确率（答对 ' + good + ' / ' + total + '）</p>' +
       '<div class="done-stats"><div><b>' + good + '</b><span>答对</span></div><div><b>' + bad + '</b><span>答错</span></div><div><b>' + none + '</b><span>未答</span></div></div>' +
       '<div class="done-actions">' +
@@ -1247,10 +1388,24 @@
           ' · 背诵 ' + rs.known + '/' + rs.total + (state.visited[ch.i] ? ' · 已看过' : '') + '</small></span></a>';
     }).join('');
 
+    var weakKp = weakKps(null, 5);
+    var weakKpHtml = weakKp.length
+      ? weakKp.map(function (x) {
+          return '<button type="button" class="weak-row" data-act="start-kp-name" data-kp="' + esc(x.kp) + '"><b>第 ' + x.ch + ' 章 · ' + esc(x.kp) + '</b>' +
+            '<span>已做 ' + x.done + '/' + x.total + ' · 正确率 ' + Math.round(x.good / x.done * 100) + '% · 点开专项练</span></button>';
+        }).join('')
+      : '<p class="muted">暂无薄弱知识点记录。做题后，错题集中的知识点会出现在这里。</p>';
+    var diffRows = ['A', 'B', 'C'].map(function (d) {
+      var t = 0, dn = 0, gd = 0;
+      QUIZ.forEach(function (q) { if (q.diff !== d) return; t++; var r = state.records[q.id]; if (r) { dn++; if (r.correct) gd++; } });
+      return '<div class="report-card"><span>' + DIFF_LABEL[d] + '</span><b>' + (dn ? Math.round(gd / dn * 100) + '%' : '—') + '</b><small>已做 ' + dn + ' / ' + t + ' 题</small></div>';
+    }).join('');
     return '<div class="page-head"><span class="eyebrow">学习报告</span><h1>看哪里该回头补</h1>' +
       '<p>正确率按每题最近一次作答计算；背选择题和背诵卡不计入自测正确率。报告只存储在当前浏览器。</p></div>' +
       overview +
       '<div class="report-panel"><h2>最该回头看的章节</h2>' + weakHtml + '</div>' +
+      '<div class="report-panel"><h2>薄弱知识点</h2>' + weakKpHtml + '</div>' +
+      '<div class="report-grid">' + diffRows + '</div>' +
       bars +
       '<div class="report-panel"><h2>各章明细</h2><div class="report-ch-list">' + rowIdx + '</div></div>';
   }
@@ -1297,7 +1452,7 @@
       });
     });
     QUIZ.forEach(function (q2) {
-      var hay = (q2.q + '\n' + q2.options.join('\n') + '\n' + (q2.explain || '')).toLowerCase();
+      var hay = (q2.q + '\n' + q2.options.join('\n') + '\n' + (q2.explain || '') + '\n' + (q2.kp || '') + '\n' + (q2.focus || '')).toLowerCase();
       if (hay.indexOf(lq) >= 0) res.quiz.push(q2);
     });
     COMPARE.forEach(function (c) {
@@ -1548,6 +1703,12 @@
       case 'start-unseen': startUnseen(); break;
       case 'start-wrong': startWrong(); break;
       case 'start-star': startStars(); break;
+      case 'start-diff': startDiff(ds.diff); break;
+      case 'start-key': startKey(); break;
+      case 'start-exam': startExam(); break;
+      case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
+      case 'start-kp-name': startKp(ds.kp); break;
+      case 'submit-multi': submitMulti(); break;
       case 'start-one': startSession([ds.id], '单题练习', { kind: 'single' }); break;
       case 'start-chapter-quiz': startChapterQuiz(Number(ds.ch)); break;
       case 'start-chapter-study': startChapterStudy(Number(ds.ch)); break;
