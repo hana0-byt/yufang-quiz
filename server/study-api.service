@@ -1,0 +1,21 @@
+[Unit]
+Description=Study site cloud sync API
+After=network.target
+
+[Service]
+Type=simple
+User=studyapi
+Group=studyapi
+ExecStart=/usr/bin/python3 /var/www/study/server/api.py
+Restart=always
+RestartSec=2
+Environment=STUDY_DB=/var/lib/study-api/study.db
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/study-api
+
+[Install]
+WantedBy=multi-user.target
