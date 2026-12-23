@@ -6,12 +6,14 @@
   var P = window.PATHO || {};
   var CHAPTERS = (P.chapters || []).slice().sort(function (a, b) { return a.i - b.i; });
   var QUIZ = P.quiz || [];
+  var YATI = P.yati || { quiz: [], shared: [], short: [], cases: [] };
   var COMPARE = P.comparisons || [];
   var RECALL = P.recall || [];
   var QUICK = P.quick || [];
   var FINALQ = P.finalQ || [];
   var byId = new Map();
   QUIZ.forEach(function (q) { byId.set(q.id, q); });
+  (YATI.quiz || []).forEach(function (q) { byId.set(q.id, q); });
   var recallById = new Map();
   RECALL.forEach(function (c) { recallById.set(c.id, c); });
   var chByI = new Map();
@@ -56,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -864,7 +866,7 @@
     '</div>' +
     '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>';
 
-    return hero + reciteBar + resume + progress + quick + chapterList + backup +
+    return hero + '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押 20 · 病例押 10 —— 按老师作业风格蒸馏，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' + reciteBar + resume + progress + quick + chapterList + backup +
       '<p class="home-foot">据《病理学期末复习-考点精讲-复核修订版》PPT 40 页整理 · 自测题为自编，不是老师题库/原题 · 以本班教材和老师课件为最终依据 · v' + VERSION + '</p>';
   }
 
@@ -962,6 +964,7 @@
     var actions = '<div class="quiz-actions">' +
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
       '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 不含拓展）</button>' +
+      '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押 20 · 病例押 10 —— 按老师作业风格蒸馏，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' +
       '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
@@ -1636,6 +1639,27 @@
     document.body.classList.remove('has-sheet');
   }
 
+
+  // ---------- 押题专区（独立题池，不计入340自测/模拟） ----------
+  function yatiCards(list, label) {
+    return list.map(function (x, i) {
+      return '<details class="kcard yati-card"><summary><b>' + label + (i + 1) + ' · ' + esc(x.title) + '</b></summary>' +
+        '<div style="white-space:pre-wrap;padding:8px 0">' + esc(x.body) + '</div></details>';
+    }).join('');
+  }
+  function viewYati() {
+    var done = (YATI.quiz || []).filter(function (q) { return state.records[q.id]; }).length;
+    return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">🎯 押题专区 · 与340自测分开</span><h1>病理期末押题</h1>' +
+      '<p>按老师平时作业风格（5选项基础单选、病例/形态对应）从题库蒸馏，不保证原题重现。考试：50选择（30普通+20共用题干）、6简答、2病例。押题进度与340自测分开计，错题照常记录。</p></div>' +
+      '<div class="quiz-actions">' +
+      '<button type="button" class="btn yati-btn" data-act="start-yati">押题200随机刷（已做 ' + done + '/200）</button>' +
+      '<button type="button" class="btn yati-btn" data-act="start-yati-order">押题200顺序刷</button>' +
+      '<button type="button" class="btn yati-btn" data-act="start-yati-study">押题200背题模式</button></div>' +
+      '<div class="section-title"><h2>共用题干20小问</h2><span>先做再点开看答案</span></div>' + yatiCards(YATI.shared || [], '组') +
+      '<div class="section-title"><h2>简答押20（考6）</h2><span>先自己说要点再展开</span></div>' + yatiCards(YATI.short || [], '简答') +
+      '<div class="section-title"><h2>病例分析押10（考2）</h2><span>先写诊断再展开</span></div>' + yatiCards(YATI.cases || [], '病例');
+  }
+
   // ---------- 渲染 ----------
   function render() {
     var route = parseHash();
@@ -1657,6 +1681,7 @@
         if (state.session) { html = viewQuiz(); title = '自测 · ' + state.session.title; }
         else { html = viewQuizHub(); title = '自测刷题 · 病理学'; }
         break;
+      case '/yati': html = viewYati(); title = '押题专区 · 病理学'; break;
       case '/summary': html = viewSummary(); title = '本组小结 · 病理学'; break;
       case '/wrong': html = viewWrong(route.params); title = '错题本 · 病理学'; break;
       case '/recall': html = viewRecall(); title = '主动回忆 · 病理学'; break;
@@ -1720,6 +1745,9 @@
       case 'start-key': startKey(); break;
       case 'start-exam': startExam(); break;
       case 'start-ext': startExt(); break;
+      case 'start-yati': startSession(shuffle((YATI.quiz||[]).map(function(q){return q.id;})), '押题200随机', { kind: 'yati' }); break;
+      case 'start-yati-order': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题200顺序', { kind: 'yati' }); break;
+      case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题200背题', { kind: 'yati', study: true }); break;
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
       case 'start-kp-name': startKp(ds.kp); break;
       case 'submit-multi': submitMulti(); break;
