@@ -23,7 +23,7 @@
   var bar = null;
   function show(v) {
     var dismissed = null;
-    try { dismissed = sessionStorage.getItem('update-dismissed-' + URL_); } catch (e) {}
+    try { dismissed = sessionStorage.getItem('update-dismissed-' + location.pathname); } catch (e) {}
     if (dismissed === v.version) return;
     if (!bar) {
       bar = document.createElement('div');
@@ -49,7 +49,7 @@
     dismiss.setAttribute('aria-label', '关闭');
     dismiss.style.cssText = 'background:none;border:0;color:inherit;opacity:.6;font-size:18px;padding:0 6px;flex:none;cursor:pointer';
     dismiss.addEventListener('click', function () {
-      try { sessionStorage.setItem('update-dismissed-' + URL_, v.version); } catch (e) {}
+      try { sessionStorage.setItem('update-dismissed-' + location.pathname, v.version); } catch (e) {}
       if (bar) bar.remove();
       bar = null;
     });

@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.3.5';
+  var VERSION = '1.3.6';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -866,7 +866,7 @@
     '</div>' +
     '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>';
 
-    return hero + '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 主观题简答 74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' + reciteBar + resume + progress + quick + chapterList + backup +
+    return hero + '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押题6 · 简答74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' + reciteBar + resume + progress + quick + chapterList + backup +
       '<p class="home-foot">据《病理学期末复习-考点精讲-复核修订版》PPT 40 页整理 · 自测题为自编，不是老师题库/原题 · 以本班教材和老师课件为最终依据 · v' + VERSION + '</p>';
   }
 
@@ -964,7 +964,7 @@
     var actions = '<div class="quiz-actions">' +
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
       '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 不含拓展）</button>' +
-      '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 主观题简答 74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' +
+      '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押题6 · 简答74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' +
       '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
