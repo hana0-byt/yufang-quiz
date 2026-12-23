@@ -1,17 +1,25 @@
 /* 学习站进度云同步：仅在自有服务器（/api/health 可用）时显示，GitHub Pages 上自动隐藏 */
 (function () {
-  var KEYS = ['yaoli-yati-v1','patho-review-v1','zhenduan-review-v1','yufang-quiz-v2','jineng-quiz-share-v1','daily-language-lab-v1'];
+  var KEYS = ['yaoli-review-v1','yaoli-yati-v1','patho-review-v1','zhenduan-review-v1','yufang-quiz-v2','jineng-quiz-share-v1','daily-language-lab-v1'];
   var TS_KEY = 'cloud-sync-ts-v1', AUTH_KEY = 'cloud-sync-auth-v1';
   function ls(k){ try{return localStorage.getItem(k)}catch(e){return null} }
   function set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }
   function tsMap(){ try{return JSON.parse(ls(TS_KEY)||'{}')}catch(e){return{}} }
   function auth(){ try{return JSON.parse(ls(AUTH_KEY)||'null')}catch(e){return null} }
   var lastHash = '', pillEl = null, syncing = false;
+  // 用整段内容的 FNV-1a 指纹判断是否真的变了。以前只看「长度 + 前 64 字」，
+  // 同一个题改选/同长度改动可能看不出来，云端就收不到这次变化。
+  function sig(s){
+    s = String(s == null ? '' : s);
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return s.length + ':' + (h >>> 0).toString(36);
+  }
   function snapshot(){
     var t = tsMap(), out = {}, changed = false;
     KEYS.forEach(function(k){
       var v = ls(k); if (v == null) return;
-      var h = v.length + ':' + v.slice(0,64);
+      var h = sig(v);
       if (!t[k] || t[k].h !== h){ t[k] = {h:h, ts:Date.now()}; changed = true; }
       out[k] = {v:v, ts:t[k].ts};
     });
@@ -24,7 +32,7 @@
       if (KEYS.indexOf(k) < 0) return;
       if (!t[k] || keys[k].ts > t[k].ts){
         set(k, keys[k].v);
-        t[k] = {h: keys[k].v.length + ':' + keys[k].v.slice(0,64), ts: keys[k].ts};
+        t[k] = {h: sig(keys[k].v), ts: keys[k].ts};
         dirty = true;
       }
     });
@@ -49,7 +57,7 @@
         syncing = false;
         if (!d){ setPill('error'); return false; }
         var changed = applyRemote(d.keys);
-        lastHash = JSON.stringify(snapshot()).length + '';
+        lastHash = sig(JSON.stringify(snapshot()));
         setPill('ok');
         if (changed && reloadIfChanged) location.reload();
         return true;
@@ -130,7 +138,7 @@
   function authModal(mode){
     mode = mode || 'login';
     var m = openModal(
-      head(mode === 'login' ? '登录学习站' : '注册账号', '登录后六门课的刷题进度自动同步，换手机、换电脑接着刷。')
+      head(mode === 'login' ? '登录学习站' : '注册账号', '登录后各门课的刷题进度自动同步，换手机、换电脑接着刷。')
       + '<div class="cs-tabs"><button class="cs-tab' + (mode==='login'?' on':'') + '" data-m="login">登录</button>'
       + '<button class="cs-tab' + (mode==='register'?' on':'') + '" data-m="register">注册</button></div>'
       + '<div class="cs-err"></div>'
@@ -182,7 +190,7 @@
   function userModal(){
     var a = auth(); if (!a) return authModal('login');
     var m = openModal(
-      head('进度云同步', '六门课进度已绑定这个账号，自动同步。')
+      head('进度云同步', '各门课进度已绑定这个账号，自动同步。')
       + '<div class="cs-user"><div class="cs-ava">' + esc(a.name.slice(0,1).toUpperCase()) + '</div>'
       + '<div><div class="cs-uname">' + esc(a.name) + '</div><div class="cs-ustat" id="cs-stat">● 已登录 · 进度自动同步</div></div></div>'
       + '<button class="cs-btn" id="cs-now">立即同步</button>'
@@ -198,6 +206,7 @@
       });
     };
     m.querySelector('#cs-out').onclick = function(){
+      try { fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+a.token}, body:'{}'}).catch(function(){}); } catch(e){}
       localStorage.removeItem(AUTH_KEY); setPill(); closeModal();
     };
   }
@@ -217,7 +226,7 @@
     if (auth()) sync(true);
     setInterval(function(){
       if (!auth()) return;
-      var h = JSON.stringify(snapshot()).length + '';
+      var h = sig(JSON.stringify(snapshot()));
       if (h !== lastHash) sync(false);
     }, 5000);
     document.addEventListener('visibilitychange', function(){ if (document.hidden) sync(false); });

@@ -340,22 +340,22 @@
         </div>
 
         <div class="subject-grid">
-          <a class="subject yaoli" href="./yaoli/" aria-label="进入药理学押题专区">
+          <a class="subject yaoli" href="./yaoli/" aria-label="进入药理学复习站">
             <div class="sub-top">
               <div class="sub-mark" aria-hidden="true">药</div>
               <span class="sub-status">已开放 · NEW</span>
             </div>
             <div class="sub-kicker">PHARMACOLOGY</div>
-            <h2>药理学 · 押题专区</h2>
-            <p class="sub-desc">按老师录音重点PPT 7组考点蒸馏240题（单选200+多选40），另有简答自测12题。随机刷、顺序刷、背题、错题本都在。</p>
+            <h2>药理学 · 期末冲刺</h2>
+            <p class="sub-desc">45 页 PPT 考点精讲（7 组）、21 组对比速记、215 张背诵卡、197 道 PPT 自测题；另有医考帮题库押题 240 题 + 简答 12、错题本与学习报告。</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="yaoli-bar"></i></div>
               <div class="sub-progress-text">
-                <span id="yaoli-done">已做 0 / 240 题</span>
-                <span id="yaoli-extra">错题本 0 题</span>
+                <span id="yaoli-done">PPT 自测 0 / 197 题</span>
+                <span id="yaoli-extra">已看 0 / 8 章 · 押题 0 / 240</span>
               </div>
             </div>
-            <div class="sub-foot"><span>押题240 · 简答12</span><span class="enter">进入刷题 →</span></div>
+            <div class="sub-foot"><span>PPT 精讲 · 背诵 · 自测 · 押题</span><span class="enter">进入复习 →</span></div>
           </a>
           <a class="subject patho" href="./pathology/" aria-label="进入病理解剖学复习站">
             <div class="sub-top">
@@ -499,10 +499,12 @@
       var YUFANG_KEY = 'yufang-quiz-v2';
       var JINENG_KEY = 'jineng-quiz-share-v1';
       var LANGUAGE_KEY = 'daily-language-lab-v1';
-      var YAOLI_KEY = 'yaoli-yati-v1';
+      var YAOLI_KEY = 'yaoli-review-v1';
+      var YAOLI_OLD_KEY = 'yaoli-yati-v1';
       var PATHO_TOTAL = 340, PATHO_CHAPTERS = 12, PATHO_RECITE = 208,
         ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_RECITE = 234,
-        YUFANG_TOTAL = 397, JINENG_TOTAL = 196, LANGUAGE_TOTAL = 16;
+        YUFANG_TOTAL = 397, JINENG_TOTAL = 196, LANGUAGE_TOTAL = 16,
+        YAOLI_QUIZ_TOTAL = 197, YAOLI_YATI_TOTAL = 240, YAOLI_CHAPTERS = 8;
 
       function read(key) {
         try {
@@ -576,11 +578,24 @@
         setText('jineng-extra', '错题本 ' + jWrong + ' 题');
         setBar('jineng-bar', percent(jDone, JINENG_TOTAL));
 
-        var yl = read(YAOLI_KEY) || {};
-        var ylDone = countKeys(yl.done);
-        setText('yaoli-done', '已做 ' + Math.min(ylDone, 240) + ' / 240 题');
-        setText('yaoli-extra', '错题本 ' + countKeys(yl.wrong) + ' 题');
-        setBar('yaoli-bar', percent(ylDone, 240));
+        var yl = read(YAOLI_KEY);
+        if (yl) {
+          var ylDone = 0, ylYati = 0;
+          Object.keys(yl.records || {}).forEach(function (id) {
+            if (id.indexOf('ppt-') === 0) ylDone++;
+            else if (id.indexOf('yl-') === 0) ylYati++;
+          });
+          var ylChapters = countKeys(yl.visited);
+          setText('yaoli-done', 'PPT 自测 ' + Math.min(ylDone, YAOLI_QUIZ_TOTAL) + ' / ' + YAOLI_QUIZ_TOTAL + ' 题');
+          setText('yaoli-extra', '已看 ' + Math.min(ylChapters, YAOLI_CHAPTERS) + ' / ' + YAOLI_CHAPTERS + ' 章 · 押题 ' + Math.min(ylYati, YAOLI_YATI_TOTAL) + ' / ' + YAOLI_YATI_TOTAL);
+          setBar('yaoli-bar', percent(ylDone, YAOLI_QUIZ_TOTAL));
+        } else {
+          var ylOld = read(YAOLI_OLD_KEY) || {};
+          var ylOldDone = countKeys(ylOld.done);
+          setText('yaoli-done', '旧版押题 ' + Math.min(ylOldDone, YAOLI_YATI_TOTAL) + ' / ' + YAOLI_YATI_TOTAL + ' 题');
+          setText('yaoli-extra', '打开药理学即可迁移 · 还有 PPT 精讲和 197 道自测');
+          setBar('yaoli-bar', percent(ylOldDone, YAOLI_YATI_TOTAL));
+        }
 
         var open = document.querySelectorAll('.subject:not(.soon)').length;
         var soon = document.querySelectorAll('.subject.soon').length;
@@ -658,7 +673,7 @@
       document.addEventListener('visibilitychange', function () { if (!document.hidden) paint(); });
     })();
   </script>
-  <script src="update-check.js?v=1.2.4" data-version="1.2.4" data-version-url="version.json"></script>
-  <script src="cloud-sync.js?v=1.2.4"></script>
+  <script src="update-check.js?v=1.2.5" data-version="1.2.5" data-version-url="version.json"></script>
+  <script src="cloud-sync.js?v=1.2.5"></script>
 </body>
 </html>
