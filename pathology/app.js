@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.3.6';
+  var VERSION = '1.4.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
