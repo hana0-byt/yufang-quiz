@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VERSION='1.0.0';
+var VERSION='1.0.1';
 var Q=window.YAOLI.quiz, SHORT=window.YAOLI.short;
 var KEY='yaoli-yati-v1';
 var state={done:{},wrong:{}};
@@ -27,6 +27,12 @@ function home(){
   '<div class="progress" style="margin-top:8px"><i style="width:'+(doneCount()/Q.length*100)+'%"></i></div>'+
   '<div class="row"><a href="#/wrong"><button class="btn ghost">只刷错题</button></a>'+
   '<button class="btn ghost" id="reset">清空记录</button></div></div>'+
+  '<div class="card"><h2 style="margin-top:0">📌 为什么这么押（押题说明）</h2>'+
+  '<p><b>题库来源：</b>医不帮临床期末题库·药理学1751题（名校本科/执医/执助原题，答案解析原样未改）。</p>'+
+  '<p><b>押题依据（不是按题库频率）：</b>①老师最后一课录音整理的45页重点PPT——7组考点与强调程度（耐药四机制、糖皮质激素、列净、ACEI/ARB、硝酸甘油、首过效应、量效关系、毛果芸香碱、BZD对比、吗啡呼吸抑制被点名）；②平时作业/测验风格——基础概念、首选药、不良反应，20单选+5多选。</p>'+
+  '<p><b>权重配比（240题）：</b>抗菌48 &gt; 激素与降糖42 &gt; 心血管36 = 传出神经36 &gt; 药动30 &gt; 药效24 = 中枢与镇痛24。抗菌/内分泌测验整套考过所以最重；中枢PPT只有3页所以最轻；PPT没讲的抗癫痫/局麻/抗肿瘤不押。</p>'+
+  '<p><b>选法：</b>PPT点名关键词强加权 → 作业风格词（首选/不良反应/禁忌/中毒/解救）→ 名校本科原题优先 → 章节上限防霸榜。每题答完都能看到押题理由。</p>'+
+  '<p class="meta">押题是按重点蒸馏的高频基础题，不保证原题重现；先把点名考点背熟。</p></div>'+
   '<h2>按考点组刷</h2><div class="groups">'+g+'</div>';
   app.querySelectorAll('[data-group]').forEach(function(b){b.onclick=function(){start('group',b.getAttribute('data-group'));};});
   document.getElementById('reset').onclick=function(){if(confirm('清空药理押题记录？')){state={done:{},wrong:{}};save();home();}};
