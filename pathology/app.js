@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.3.1';
+  var VERSION = '1.3.2';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -1651,13 +1651,17 @@
     var done = (YATI.quiz || []).filter(function (q) { return state.records[q.id]; }).length;
     return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">🎯 押题专区 · 与340自测分开</span><h1>病理期末押题</h1>' +
       '<p>选择题按老师平时作业风格从题库蒸馏，不保证原题重现；简答74+模拟病例9为《病理解剖学主观题》PDF原样转录，不再押题。考试：50选择（30普通+20共用题干）、6简答、2病例。押题进度与340自测分开计，错题照常记录。</p></div>' +
+      '<div class="yati-jump">' +
+      '<button type="button" class="hot" data-act="yati-jump" data-to="yati-short">📝 简答74<small>主观题PDF原题 · 考6 · 点这里直达</small></button>' +
+      '<button type="button" data-act="yati-jump" data-to="yati-cases">🩺 模拟病例9<small>主观题PDF原题 · 考2</small></button>' +
+      '<button type="button" data-act="yati-jump" data-to="yati-shared">共用题干20<small>先做再点开看答案</small></button>' +
+      '<button type="button" data-act="start-yati">押题200随机刷<small>已做 ' + done + '/200</small></button></div>' +
       '<div class="quiz-actions">' +
-      '<button type="button" class="btn yati-btn" data-act="start-yati">押题200随机刷（已做 ' + done + '/200）</button>' +
       '<button type="button" class="btn yati-btn" data-act="start-yati-order">押题200顺序刷</button>' +
       '<button type="button" class="btn yati-btn" data-act="start-yati-study">押题200背题模式</button></div>' +
-      '<div class="section-title"><h2>共用题干20小问</h2><span>先做再点开看答案</span></div>' + yatiCards(YATI.shared || [], '组') +
-      '<div class="section-title"><h2>主观题 · 简答74（考6）</h2><span>PDF原题，先自己说要点再展开</span></div>' + yatiCards(YATI.short || [], '简答') +
-      '<div class="section-title"><h2>主观题 · 模拟病例9（考2）</h2><span>PDF原题，先写诊断再展开</span></div>' + yatiCards(YATI.cases || [], '病例');
+      '<div class="section-title yati-sec" id="yati-short"><h2>📝 主观题 · 简答74（考6）</h2><span>PDF原题，先自己说要点再展开</span></div>' + yatiCards(YATI.short || [], '简答') +
+      '<div class="section-title yati-sec" id="yati-cases"><h2>🩺 主观题 · 模拟病例9（考2）</h2><span>PDF原题，先写诊断再展开</span></div>' + yatiCards(YATI.cases || [], '病例') +
+      '<div class="section-title yati-sec" id="yati-shared"><h2>共用题干20小问</h2><span>先做再点开看答案</span></div>' + yatiCards(YATI.shared || [], '组');
   }
 
   // ---------- 渲染 ----------
@@ -1747,6 +1751,7 @@
       case 'start-ext': startExt(); break;
       case 'start-yati': startSession(shuffle((YATI.quiz||[]).map(function(q){return q.id;})), '押题200随机', { kind: 'yati' }); break;
       case 'start-yati-order': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题200顺序', { kind: 'yati' }); break;
+      case 'yati-jump': { var t=document.getElementById(ds.to); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); break; }
       case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题200背题', { kind: 'yati', study: true }); break;
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
       case 'start-kp-name': startKp(ds.kp); break;
