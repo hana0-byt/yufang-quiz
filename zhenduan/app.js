@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'zhenduan-review-v1';
-  var VERSION = '1.0.4';
+  var VERSION = '1.0.5';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
