@@ -22,8 +22,14 @@
     .yati-head h1{margin:6px 0;color:#451a03}
     .yati-head p{color:#7c2d12;font-weight:600}
     .btn.yati-btn{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#ea580c;color:#fff;font-weight:800}
-    details.yati-card{border:2px solid #fbbf24;background:#fffbeb;border-radius:14px}
-    html[data-theme="dark"] details.yati-card{background:#2a1a05}
+    /* 折叠卡固定米底深字：自动深色时 data-theme=""，不能靠主题选择器，否则浅色字落在米底上看不清 */
+    details.yati-card{border:2px solid #f59e0b;background:#fffbeb;color:#451a03;border-radius:14px;margin:0 0 12px}
+    details.yati-card summary{color:#451a03;cursor:pointer}
+    details.yati-card summary b{color:#451a03}
+    details.yati-card>div{color:#451a03}
+    @media (prefers-color-scheme:dark){html:not([data-theme="light"]) .yati-nav{color:#fbbf24!important}html:not([data-theme="light"]) .tabbar a.yati-tab{color:#fbbf24}}
+    html[data-theme="dark"] .yati-nav{color:#fbbf24!important}
+    html[data-theme="dark"] .tabbar a.yati-tab{color:#fbbf24}
   </style>
 
 </head>
