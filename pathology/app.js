@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.3.2';
+  var VERSION = '1.3.3';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -1647,18 +1647,24 @@
         '<div style="white-space:pre-wrap;overflow-x:auto;padding:8px 0">' + esc(x.body) + '</div></details>';
     }).join('');
   }
+  var SHORT_YATI=[{n:21,r:'作业反复考浆液/纤维素/化脓性炎，炎症章最经典的分类题'},{n:27,r:'肿瘤总论核心对比表，作业肿瘤题密集'},{n:13,r:'作业考血栓转归/栓塞，血栓形成条件是源头高频'},{n:39,r:'作业大叶性与小叶性肺炎都考过，对比表最适合出简答'},{n:56,r:'作业葡萄胎/绒癌连考，三者比较是生殖章王牌题'},{n:66,r:'作业流脑乙脑成组考，对比题天然适合简答'}];
+  var SHORT_YATI2=[{n:9,r:'作业考肉芽组织无神经，形态成分作用是修复章核心'},{n:34,r:'作业动脉粥样硬化多题，基本+继发变化高频'},{n:74,r:'作业肠结核/伤寒/菌痢/阿米巴溃疡全考过，汇总对比'},{n:50,r:'作业肾小球肾炎/脂性肾病，肾病综合征是泌尿章枢纽'},{n:15,r:'血液循环经典对比，与血栓栓塞成组'},{n:42,r:'消化章经典良恶性溃疡对比表'}];
+  function shortYatiCards(list,label){return list.map(function(x,i){var q=(YATI.short||[])[x.n-1];if(!q)return '';return '<details class="kcard yati-card" style="border-color:#dc2626!important"><summary><b>'+label+(i+1)+' · 简答'+x.n+' · '+esc(q.title)+'</b><br><small>押题理由：'+esc(x.r)+'</small></summary><div style="white-space:pre-wrap;overflow-x:auto;padding:8px 0">'+esc(q.body)+'</div></details>';}).join('');}
   function viewYati() {
     var done = (YATI.quiz || []).filter(function (q) { return state.records[q.id]; }).length;
     return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">🎯 押题专区 · 与340自测分开</span><h1>病理期末押题</h1>' +
-      '<p>选择题按老师平时作业风格从题库蒸馏，不保证原题重现；简答74+模拟病例9为《病理解剖学主观题》PDF原样转录，不再押题。考试：50选择（30普通+20共用题干）、6简答、2病例。押题进度与340自测分开计，错题照常记录。</p></div>' +
+      '<p>选择题按老师平时作业风格从题库蒸馏，不保证原题重现；简答74+模拟病例9为PDF原题；另有简答押题区押6+次选6。考试：50选择（30普通+20共用题干）、6简答、2病例。押题进度与340自测分开计，错题照常记录。</p></div>' +
       '<div class="yati-jump">' +
-      '<button type="button" class="hot" data-act="yati-jump" data-to="yati-short">📝 简答74<small>主观题PDF原题 · 考6 · 点这里直达</small></button>' +
+      '<button type="button" class="hot" data-act="yati-jump" data-to="yati-short-yati" style="grid-column:1/-1">🔥 简答押题6+次选6<small>从74题押最可能考的 · 点这里直达</small></button>' +
+      '<button type="button" data-act="yati-jump" data-to="yati-short">📝 简答74<small>主观题PDF原题 · 考6 · 点这里直达</small></button>' +
       '<button type="button" data-act="yati-jump" data-to="yati-cases">🩺 模拟病例9<small>主观题PDF原题 · 考2</small></button>' +
       '<button type="button" data-act="yati-jump" data-to="yati-shared">共用题干20<small>先做再点开看答案</small></button>' +
       '<button type="button" data-act="start-yati">押题200随机刷<small>已做 ' + done + '/200</small></button></div>' +
       '<div class="quiz-actions">' +
       '<button type="button" class="btn yati-btn" data-act="start-yati-order">押题200顺序刷</button>' +
       '<button type="button" class="btn yati-btn" data-act="start-yati-study">押题200背题模式</button></div>' +
+      '<div class="section-title yati-sec" id="yati-short-yati"><h2>🔥 简答押题区 · 押6（考6）</h2><span>按作业考点+经典高频排序，先背这6</span></div>' + shortYatiCards(SHORT_YATI,'押') +
+      '<div class="section-title yati-sec"><h2>次选6</h2><span>时间够再背</span></div>' + shortYatiCards(SHORT_YATI2,'次选') +
       '<div class="section-title yati-sec" id="yati-short"><h2>📝 主观题 · 简答74（考6）</h2><span>PDF原题，先自己说要点再展开</span></div>' + yatiCards(YATI.short || [], '简答') +
       '<div class="section-title yati-sec" id="yati-cases"><h2>🩺 主观题 · 模拟病例9（考2）</h2><span>PDF原题，先写诊断再展开</span></div>' + yatiCards(YATI.cases || [], '病例') +
       '<div class="section-title yati-sec" id="yati-shared"><h2>共用题干20小问</h2><span>先做再点开看答案</span></div>' + yatiCards(YATI.shared || [], '组');
