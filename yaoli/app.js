@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.0.0';
+  var VERSION = '2.0.1';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
