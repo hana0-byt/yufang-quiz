@@ -5,15 +5,17 @@
  * 点「刷新」更新时页面会先清缓存再重载，保证一次到位。
  * version.json 不经过 SW，页面自己带时间戳检查版本。
  */
-const CACHE = 'studyhub-yufang-1.2.4-20261224011500';
+const CACHE = 'studyhub-yufang-2.0.0-20261224011500';
 const SCOPE_INDEX = new URL('./index.html', self.location.href).href;
 const CORE = [
   './',
   './index.html',
-  './app.css?v=1.2.4',
-  './app.js?v=1.2.4',
-  './data.js?v=1.2.4',
-  './data-knowledge.js?v=1.2.4',
+  '../focus.js?v=2.0.0',
+  '../room.css?v=2.0.0',
+  './app.css?v=2.0.0',
+  './app.js?v=2.0.0',
+  './data.js?v=2.0.0',
+  './data-knowledge.js?v=2.0.0',
   './manifest.webmanifest',
   './icon.svg',
   './version.json'
@@ -50,7 +52,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith('/version.json')) return;
+  if (url.pathname.endsWith('/version.json') || url.pathname.startsWith('/api/')) return;
 
   const cacheKey = req.mode === 'navigate' ? SCOPE_INDEX : req;
   const network = fetch(freshUrl(req.url), { cache: 'no-store', credentials: 'same-origin' })

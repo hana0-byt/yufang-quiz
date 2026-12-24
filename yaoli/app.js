@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.0.3';
+  var VERSION = '2.1.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -153,6 +153,7 @@
       session: null,
       recall: null,
       lastGroup: null,
+      notebook: {}, readAt: {},
       settings: { theme: 'auto', font: 'standard', autoExplain: false }
     };
   }
@@ -172,11 +173,21 @@
     var s = defaultState();
     if (!raw || typeof raw !== 'object') return s;
 
+    s.notebook = StudyRoom.cleanBook(raw.notebook);
+    CHAPTERS.forEach(function(ch){
+      var section = raw.readAt && raw.readAt[ch.i];
+      if(Number.isInteger(section) && section >= 0 && section < ch.sections.length) s.readAt[ch.i] = section;
+    });
     if (raw.records && typeof raw.records === 'object') {
       Object.keys(raw.records).forEach(function (id) {
         var q = byId.get(id), r = raw.records[id];
         if (!q || !r || typeof r !== 'object') return;
         var sel = normSel(r.sel);
+        // Early releases only persisted completion and mistakes, without selected letters.
+        if (q.yati && Array.isArray(sel) && !sel.length && typeof r.correct === 'boolean') {
+          s.records[id] = {sel:[],correct:r.correct,inWrong:!!r.inWrong,streak:0,mastered:!!r.mastered};
+          return;
+        }
         if (!validSel(q, sel)) return;
         s.records[id] = {
           sel: sel, correct: isCorrect(q, sel),
@@ -282,7 +293,7 @@
     if (raw.lastGroup && Array.isArray(raw.lastGroup.ids)) {
       var gids = raw.lastGroup.ids.filter(function (id) { return byId.has(id); });
       if (gids.length) {
-        var lg = { ids: gids, title: String(raw.lastGroup.title || '本组'), study: !!raw.lastGroup.study, answers: {} };
+        var lg = { ids: gids, title: String(raw.lastGroup.title || '本组'), study: !!raw.lastGroup.study, exam: !!raw.lastGroup.exam, answers: {} };
         Object.keys(raw.lastGroup.answers || {}).forEach(function (id) {
           var q = byId.get(id), a = raw.lastGroup.answers[id];
           if (!q || !a) return;
@@ -324,7 +335,7 @@
     } catch (e) {}
   })();
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 空间不足或禁用时静默 */ }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
   }
   function applySettings() {
     document.documentElement.setAttribute('data-theme', state.settings.theme === 'auto' ? '' : state.settings.theme);
@@ -464,9 +475,13 @@
     var s = state.session; if (!s) return;
     var q = byId.get(s.ids[s.idx]); if (!q) return;
     if (s.study) return;
-    if (s.answered[q.id]) return;
+    if (s.answered[q.id] && !s.exam) return;
     if (!isFinite(k) || k < 0 || k >= q.options.length) return;
     if (isMulti(q)) {
+      if (s.exam && s.answered[q.id]) {
+        s.drafts[q.id] = selSet(s.answers[q.id].sel);
+        delete s.answers[q.id]; delete s.answered[q.id];
+      }
       s.drafts = s.drafts || {};
       var d = s.drafts[q.id] || [];
       var at = d.indexOf(k);
@@ -497,6 +512,7 @@
     opts = opts || {};
     ids = (ids || []).filter(function (id) { return byId.has(id); });
     if (!ids.length) { toast('这里还没有题'); return; }
+    if (state.session && !window.confirm('将替换尚未完成的答题进度，已计分的记录会保留。开始新练习吗？')) return;
     state.session = {
       ids: ids.slice(),
       idx: clamp(Number(opts.idx) || 0, 0, ids.length - 1),
@@ -573,20 +589,65 @@
     picked = shuffle(picked).slice(0, target);
     startSession(picked, '模拟期末考试（' + picked.length + ' 题 · 60 分钟）', { kind: 'exam', exam: true });
   }
-  function finishSession() {
+  var examTimer = null;
+  function fmtLeft(ms) {
+    var sec = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(sec / 60) + ':' + pad2(sec % 60);
+  }
+  function stopExamTimer() {
+    if (examTimer) { clearInterval(examTimer); examTimer = null; }
+  }
+  function syncExamTimer() {
+    var s = state.session;
+    if (!s || !s.exam || !s.deadline) { stopExamTimer(); return; }
+    if (examTimer) return;
+    examTimer = setInterval(function () {
+      var cur = state.session;
+      if (!cur || !cur.exam || !cur.deadline) { stopExamTimer(); return; }
+      var left = cur.deadline - Date.now();
+      if (left <= 0) { finishSession(true); return; } // 到时自动交卷
+      var el = document.getElementById('exam-timer');
+      if (el) {
+        el.textContent = '剩余 ' + fmtLeft(left);
+        el.classList.toggle('warn', left < 5 * 60 * 1000);
+      }
+    }, 500);
+  }
+  function requestFinish() {
     var s = state.session; if (!s) return;
     if (s.exam) {
+      var none = s.ids.filter(function (id) { return !s.answered[id]; }).length;
+      var msg = none
+        ? '还有 ' + none + ' 题没答，确定交卷吗？交卷后统一判分，并记入做题记录和错题本。'
+        : '确定交卷吗？交卷后统一判分，并记入做题记录和错题本。';
+      if (!window.confirm(msg)) return;
+    }
+    finishSession(false);
+  }
+  function abandonExam() {
+    var s = state.session; if (!s || !s.exam) return;
+    if (!window.confirm('放弃这次模拟考试？未交卷的作答不会记入做题记录和错题本。')) return;
+    stopExamTimer();
+    state.session = null;
+    save();
+    go('#/quiz');
+  }
+  function finishSession(auto) {
+    var s = state.session; if (!s) return;
+    stopExamTimer(); closeSheet();
+    if (s.exam) { // 交卷统一判分记入，记录形状与平时作答一致
       s.ids.forEach(function (id) {
         var a = s.answers[id], q = byId.get(id);
         if (a && q) applyRecord(q, a.sel);
       });
     }
     state.lastGroup = {
-      ids: s.ids.slice(), title: s.title, study: !!s.study,
+      ids: s.ids.slice(), title: s.title, study: !!s.study, exam: !!s.exam,
       answers: s.study ? {} : s.answers
     };
     state.session = null;
     save();
+    if (auto) toast('时间到，已自动交卷');
     go('#/summary');
   }
 
@@ -643,6 +704,7 @@
     opts = opts || {};
     ids = (ids || []).filter(function (k) { return reciteByKey.has(k); });
     if (!ids.length) { toast('这里还没有背诵卡'); return; }
+    if(state.recite.session && !state.recite.session.finished && !window.confirm('要换一组背诵吗？已记住的卡片会保留。')) return;
     state.recite.session = {
       ids: shuffle(ids),
       origin: ids.slice(),
@@ -1001,7 +1063,7 @@
         cls += ' picked draft';
       }
       return '<button type="button" class="' + cls + '" data-act="opt" data-k="' + k + '"' +
-        ((study || answered) ? ' disabled' : '') + '>' +
+        ((study || (answered && !exam)) ? ' disabled' : '') + '>' +
         '<span class="opt-key">' + letter(k) + '</span><span class="opt-text">' + esc(text) + '</span></button>';
     }).join('');
 
@@ -1023,10 +1085,9 @@
     }
     var examLeft = '';
     if (exam && s.deadline) {
-      var mins = Math.max(0, Math.ceil((s.deadline - Date.now()) / 60000));
-      examLeft = '<span>剩余约 ' + mins + ' 分钟</span>';
+      var leftMs = s.deadline - Date.now();
+      examLeft = '<span id="exam-timer" class="exam-timer' + (leftMs < 5 * 60 * 1000 ? ' warn' : '') + '">剩余 ' + fmtLeft(leftMs) + '</span>';
     }
-
     var qType = TYPE_LABEL[q.type] || (isMulti(q) ? '多选题' : '单选题');
     return '<div class="practice-top">' +
         '<button type="button" class="p-back" data-act="to-home">' + icon('left') + '首页</button>' +
@@ -1035,7 +1096,7 @@
       '</div>' +
       '<div class="progress"><i style="width:' + Math.round((s.idx + 1) / total * 100) + '%"></i></div>' +
       '<div class="p-meta"><span>第 ' + (s.idx + 1) + ' / ' + total + ' 题</span>' + examLeft + '<span>已答 ' + answeredCount + ' / ' + total + '</span></div>' +
-      (exam ? '' : '<div class="mode-row">' +
+      (exam ? '<div class="mode-row"><button class="btn" data-act="exam-abandon">放弃考试</button><button class="btn" data-act="exam-submit">交卷</button></div>' : '<div class="mode-row">' +
         '<div class="seg mode-seg" role="group" aria-label="练习模式">' +
           '<button type="button" class="' + (study ? '' : 'on') + '" data-act="mode-quiz" aria-pressed="' + (!study) + '">刷题</button>' +
           '<button type="button" class="' + (study ? 'on' : '') + '" data-act="mode-study" aria-pressed="' + study + '">背题</button>' +
@@ -1047,14 +1108,14 @@
           '<span class="q-tag">' + qType + '</span>' +
           (q.diff ? '<span class="q-tag diff">' + esc(DIFF_LABEL[q.diff] || q.diff) + '</span>' : '') +
           (q.ext ? '<span class="q-tag ext">拓展</span>' : '') +
-          '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '') + '</span>' +
+          '<span class="q-chapter">' + (q.yati?'押题 · ':'第 '+q.ch+' 章 · ') + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '') + '</span>' +
           '<span class="q-tools">' +
             '<button type="button" class="q-tool' + (star ? ' on' : '') + '" data-act="star" aria-pressed="' + star + '">' +
               icon('star') + (star ? '已收藏' : '收藏') + '</button>' +
           '</span>' +
         '</div>' +
         '<div class="q-stem">' + esc(q.q) + '</div>' +
-        '<p class="q-hint">' + (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
+        '<p class="q-hint">' + (exam ? '交卷前可改选，多选题请提交答案' : study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答，完成本组后可重练' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
         '<div class="options">' + opts + '</div>' +
         multiBar +
         banner +
@@ -1065,7 +1126,7 @@
         '<button type="button" class="btn ghost" data-act="prev"' + (s.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
         (study
           ? '<button type="button" class="btn primary" data-act="next">' + (s.idx === total - 1 ? '背完本组' : '下一题') + '</button>'
-          : '<button type="button" class="btn primary" data-act="next">' + (s.idx === total - 1 ? '完成本组' : '下一题') + '</button>') +
+          : '<button type="button" class="btn primary" data-act="next">' + (s.idx === total - 1 ? (exam ? '交卷' : '完成本组') : '下一题') + '</button>') +
       '</div>';
   }
 
@@ -1093,7 +1154,35 @@
       else { bad++; badIds.push(id); }
     });
     var pct = total ? Math.round(good / total * 100) : 0;
-    var isExam = /模拟期末考试/.test(g.title || '');
+    var isExam = !!g.exam || /模拟期末考试/.test(g.title || '');
+    var review = '';
+    if (isExam) {
+      review = '<div class="section-title"><h2>逐题回顾</h2><span>交卷后统一判分，错题已记入错题本</span></div>' +
+        '<div class="exam-review">' + g.ids.map(function (id, i) {
+          var q = byId.get(id); if (!q) return '';
+          var a = g.answers[id] || null;
+          var opts = q.options.map(function (text, k) {
+            var cls = 'opt';
+            if (answerSet(q).includes(k)) cls += ' correct';
+            else if (a && selSet(a.sel).includes(k)) cls += ' wrong';
+            if (a && selSet(a.sel).includes(k)) cls += ' picked';
+            return '<button type="button" class="' + cls + '" disabled>' +
+              '<span class="opt-key">' + letter(k) + '</span><span class="opt-text">' + esc(text) + '</span></button>';
+          }).join('');
+          var banner = !a
+            ? '<div class="result-banner bad"><span class="rb-icon">×</span><div>未作答<span class="rb-sub">正确答案：' + lettersOf(q.answer) + '</span></div></div>'
+            : '<div class="result-banner ' + (a.correct ? 'ok' : 'bad') + '"><span class="rb-icon">' + (a.correct ? '✓' : '×') + '</span><div>' +
+              (a.correct ? '回答正确' : '回答不正确') +
+              '<span class="rb-sub">正确答案：' + lettersOf(q.answer) + '　你的选择：' + lettersOf(a.sel) + '</span></div></div>';
+          return '<article class="qcard">' +
+            '<div class="q-head"><span class="q-tag">第 ' + (i + 1) + ' 题</span>' +
+            '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + '</span></div>' +
+            '<div class="q-stem">' + esc(q.q) + '</div>' +
+            '<div class="options">' + opts + '</div>' + banner +
+            '<details class="explain"' + (state.settings.autoExplain ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' +
+            '</article>';
+        }).join('') + '</div>';
+    }
     return '<div class="page-head"><span class="eyebrow">本组小结</span><h1>' + (bad === 0 && none === 0 ? '全对，漂亮。' : '这一组结束了') + '</h1><p>' + esc(g.title) + ' · 共 ' + total + ' 题</p></div>' +
       '<div class="done-card"><div class="done-ring" style="--p:' + pct + '"><b>' + pct + '<small>正确率</small></b></div>' +
       '<h2>' + (isExam ? '模拟期末成绩：答对 ' + good + ' / ' + total + ' 题' : (bad === 0 && none === 0 ? '全部答对' : '把错的那几道再过一遍')) + '</h2>' +
@@ -1103,7 +1192,7 @@
         '<button type="button" class="btn primary" data-act="summary-wrong"' + (badIds.length ? '' : ' disabled') + '>只重刷本组错题（' + badIds.length + '）</button>' +
         '<button type="button" class="btn ghost" data-act="summary-again">再刷一遍本组</button>' +
         '<button type="button" class="btn ghost" data-act="to-home">返回首页</button>' +
-      '</div></div>';
+      '</div></div>' + review;
   }
 
   // ---------- 错题本 / 收藏 ----------
@@ -1133,7 +1222,7 @@
     var items = list.length
       ? list.map(function (q) {
           return '<button type="button" class="wrong-item" data-act="start-one" data-id="' + q.id + '">' +
-            '<span class="wi-main"><span class="wi-meta">第 ' + q.ch + ' 章 · ' + qStatusText(q) + '</span>' +
+            '<span class="wi-main"><span class="wi-meta">' + (q.yati?'押题':'第 '+q.ch+' 章') + ' · ' + qStatusText(q) + '</span>' +
             '<span class="wi-stem">' + esc(q.q) + '</span></span>' +
             '<span class="wi-go">' + icon('right') + '</span></button>';
         }).join('')
@@ -1345,7 +1434,7 @@
       return '<div class="report-card"><span>' + DIFF_LABEL[d] + '</span><b>' + (dn ? Math.round(gd / dn * 100) + '%' : '—') + '</b><small>已做 ' + dn + ' / ' + t + ' 题</small></div>';
     }).join('');
     return '<div class="page-head"><span class="eyebrow">学习报告</span><h1>看哪里该回头补</h1>' +
-      '<p>正确率按每题最近一次作答计算；背选择题和背诵卡不计入自测正确率。报告只存储在当前浏览器。</p></div>' +
+      '<p>正确率按每题最近一次作答计算；背选择题和背诵卡不计入自测正确率。</p></div>' +
       overview +
       '<div class="report-panel"><h2>最该回头看的章节</h2>' + weakHtml + '</div>' +
       '<div class="report-panel"><h2>薄弱知识点</h2>' + weakKpHtml + '</div>' +
@@ -1494,7 +1583,8 @@
     var data = {
       app: 'pharmacology-review', version: VERSION, exportedAt: new Date().toISOString(),
       records: state.records, cards: state.cards, visited: state.visited, stars: state.stars,
-      recite: { log: state.recite.log },
+      recite: state.recite, session: state.session, recall: state.recall,
+      notebook: state.notebook, readAt: state.readAt,
       lastChapter: state.lastChapter, daily: state.daily, settings: state.settings, lastGroup: state.lastGroup
     };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1513,14 +1603,18 @@
     reader.onload = function () {
       try {
         var raw = JSON.parse(String(reader.result || ''));
-        if (!raw || typeof raw !== 'object') throw new Error('bad file');
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw) || (raw.app && raw.app !== 'pharmacology-review') || !raw.records || typeof raw.records !== 'object') throw new Error('bad file');
         if (!window.confirm('导入会覆盖当前全部做题、错题本、背诵记录和看过的章节（外观设置保留文件里的）。确定继续？')) return;
         var keep = state.settings;
         var s = normalizeState(raw);
         if (!raw.settings) s.settings = keep;
-        s.session = null; s.recall = null; s.recite.session = null;
+        // A pre-V2 export cannot contain notes. Preserve existing annotations in that case.
+        if (!raw.notebook) s.notebook = state.notebook;
+        if (!raw.readAt) s.readAt = state.readAt;
+        var previous = state;
         state = s;
-        save(); applySettings(); render();
+        if(!save()){ state = previous; toast('保存失败，原记录已保留'); return; }
+        applySettings(); render();
         toast('记录已导入');
       } catch (e) {
         toast('这个文件读不出来，确认是本站导出的 JSON 记录吗？');
@@ -1529,7 +1623,7 @@
     reader.readAsText(file, 'utf-8');
   }
   function resetProgress() {
-    if (!window.confirm('确定清空全部做题记录、错题本、收藏、背诵记录和看过的章节吗？这个操作不能撤销。')) return;
+    if (!window.confirm('确定清空全部做题记录、错题本、笔记、收藏、背诵记录和看过的章节吗？这个操作不能撤销。')) return;
     var keep = state.settings;
     state = defaultState();
     state.settings = keep;
@@ -1549,7 +1643,8 @@
       var a = s.answers[id];
       var cls = 'sheet-num';
       if (i === s.idx) cls += ' current';
-      if (a) cls += a.correct ? ' ok' : ' bad';
+      if (s.exam) { if (s.answered[id]) cls += ' done'; }
+      else if (a) cls += a.correct ? ' ok' : ' bad';
       else if (s.answered[id]) cls += ' done';
       return '<button type="button" class="' + cls + '" data-act="jump" data-idx="' + i + '">' + (i + 1) + '</button>';
     }).join('');
@@ -1557,7 +1652,7 @@
       '<div class="sheet" role="dialog" aria-modal="true" aria-label="题号">' +
       '<div class="sheet-head"><h3>题号 · 共 ' + s.ids.length + ' 题</h3>' +
       '<button type="button" class="icon-btn" data-act="close-sheet" aria-label="关闭">' + icon('x') + '</button></div>' +
-      '<p class="sheet-hint">绿 = 作答正确 · 红 = 作答错误 · 空 = 未答</p>' +
+      '<p class="sheet-hint">' + (s.exam?'蓝色为已答，交卷后显示对错':'绿 = 作答正确 · 红 = 作答错误 · 空 = 未答') + '</p>' +
       '<div class="sheet-grid">' + cells + '</div></div>';
     document.body.classList.add('has-sheet');
   }
@@ -1592,13 +1687,13 @@
     return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">押题专区 · 与 PPT 自测分开计</span><h1>药理学 · 期末押题</h1>' +
       '<p>医考帮临床期末题库 + 平时作业 / 测验押题：按老师最后一课录音重点 PPT 的 7 组考点蒸馏出 240 道（单选 200 + 多选 40），另有 PPT 自测 12 道简答。选择题不保证原题重现，每题带来源、押题理由与解析。</p></div>' +
       '<div class="yati-jump">' +
-        '<button type="button" class="hot" data-act="start-yati" style="grid-column:1/-1">🎲 押题 240 随机刷<small>已做 ' + yDone + ' / ' + yquiz.length + ' 题 · 答对 ' + yGood + '</small></button>' +
-        '<button type="button" data-act="start-yati-order">📋 顺序刷<small>按 7 组考点顺序</small></button>' +
-        '<button type="button" data-act="start-yati-study">👀 背题模式<small>直接看答案和解析</small></button>' +
-        '<button type="button" data-act="yati-jump" data-to="yati-short">📝 简答 12<small>PPT P43–44 自测原题</small></button>' +
-        '<button type="button" data-act="yati-jump" data-to="yati-groups">🧭 按考点组刷<small>7 组 · 挑一组开始</small></button>' +
+        '<button type="button" class="hot" data-act="start-yati" style="grid-column:1/-1">押题 240 随机刷<small>已做 ' + yDone + ' / ' + yquiz.length + ' 题 · 答对 ' + yGood + '</small></button>' +
+        '<button type="button" data-act="start-yati-order">顺序刷<small>按 7 组考点顺序</small></button>' +
+        '<button type="button" data-act="start-yati-study">背题模式<small>直接看答案和解析</small></button>' +
+        '<button type="button" data-act="yati-jump" data-to="yati-short">简答 12<small>PPT P43–44 自测原题</small></button>' +
+        '<button type="button" data-act="yati-jump" data-to="yati-groups">按考点组刷<small>7 组 · 挑一组开始</small></button>' +
       '</div>' +
-      '<div class="section-title yati-sec" id="yati-short"><h2>📝 简答自测 12（PPT P43–44）</h2><span>先自己说要点，再展开对照答案</span></div>' + yatiCards(YATI.short || [], '简答') +
+      '<div class="section-title yati-sec" id="yati-short"><h2>简答自测 12（PPT P43–44）</h2><span>先自己说要点，再展开对照答案</span></div>' + yatiCards(YATI.short || [], '简答') +
       '<div class="section-title yati-sec" id="yati-groups"><h2>按考点组刷</h2><span>7 组 · 点一组开始</span></div>' +
       '<div class="quiz-actions">' + gs.map(function (g) { return '<button type="button" class="btn small" data-act="start-yati-group" data-group="' + esc(g.name) + '">' + esc(g.name) + '（' + g.n + '）</button>'; }).join('') + '</div>' +
       '<div class="panel" style="margin-top:16px"><p><b>题库来源：</b>医考帮临床期末题库 · 药理学 1751 题（名校本科 / 执医 / 执助原题，答案解析原样未改）。</p>' +
@@ -1611,6 +1706,11 @@
   // ---------- 渲染 ----------
   function render() {
     var route = parseHash();
+    var ses0 = state.session;
+    if (ses0 && ses0.exam && ses0.deadline && ses0.deadline <= Date.now()) {
+      finishSession(true); // 离开期间已超时：回来即自动交卷
+      route = { path: '/summary', params: new URLSearchParams() };
+    }
     var html = '', title = '药理学 · 期末冲刺';
     switch (route.path) {
       case '/home': html = viewHome(); break;
@@ -1625,6 +1725,8 @@
         var c = compareById.get(cid) || COMPARE[0];
         if (c) title = c.title + ' · 对比速记';
         break;
+      case '/question':
+        html = FocusStudy.question(byId.get(route.params.get('id')),esc,true); title = '单题练习'; break;
       case '/quiz':
         if (state.session) { html = viewQuiz(); title = '自测 · ' + state.session.title; }
         else { html = viewQuizHub(); title = '自测刷题 · 药理学'; }
@@ -1650,7 +1752,11 @@
     APP.innerHTML = html;
     setActiveNav(route.path);
     afterRender(route);
-    StudyRoom.mount(APP,route.path,state);
+    syncExamTimer();
+    StudyRoom.mount(APP,route.path,state,{
+      save,stats:chapterStats,reciteStats,recite:RECITE,startRecite,
+      question:state.session && byId.get(state.session.ids[state.session.idx])
+    });
   }
   function afterRender(route) {
     if (route.path === '/search') {
@@ -1692,6 +1798,8 @@
       case 'start-star': startStars(); break;
       case 'start-diff': startDiff(ds.diff); break;
       case 'start-key': startKey(); break;
+      case 'exam-submit': requestFinish(); break;
+      case 'exam-abandon': abandonExam(); break;
       case 'start-exam': startExam(); break;
       case 'start-ext': startExt(); break;
       case 'start-yati': startSession(shuffle((YATI.quiz||[]).map(function(q){return q.id;})), '押题 ' + (YATI.quiz||[]).length + ' 随机', { kind: 'yati' }); break;
@@ -1716,7 +1824,7 @@
       }
       case 'next': {
         var s2 = state.session; if (!s2) break;
-        if (s2.idx >= s2.ids.length - 1) finishSession();
+        if (s2.idx >= s2.ids.length - 1) requestFinish();
         else { s2.idx++; save(); render(); window.scrollTo(0, 0); }
         break;
       }
@@ -1819,11 +1927,11 @@
       if (/^[1-5]$/.test(e.key) || /^[a-eA-E]$/.test(e.key)) {
         var k = /^[1-5]$/.test(e.key) ? Number(e.key) - 1 : 'abcde'.indexOf(e.key.toLowerCase());
         var q = byId.get(s.ids[s.idx]);
-        if (q && k >= 0 && k < q.options.length && !s.study && !s.answered[q.id]) { e.preventDefault(); pickOption(k); }
+        if (q && k >= 0 && k < q.options.length && !s.study && (!s.answered[q.id] || s.exam)) { e.preventDefault(); pickOption(k); }
         return;
       }
       if (e.key === 'ArrowLeft') { if (s.idx > 0) { s.idx--; save(); render(); } e.preventDefault(); return; }
-      if (e.key === 'ArrowRight') { if (s.idx >= s.ids.length - 1) finishSession(); else { s.idx++; save(); render(); window.scrollTo(0, 0); } e.preventDefault(); return; }
+      if (e.key === 'ArrowRight') { if (s.idx >= s.ids.length - 1) requestFinish(); else { s.idx++; save(); render(); window.scrollTo(0, 0); } e.preventDefault(); return; }
     } else if (route.path === '/recite' && state.recite.session && !state.recite.session.finished) {
       var rsc = state.recite.session;
       var onReciteControl = e.target && e.target.closest && e.target.closest('button, a');
@@ -1863,7 +1971,7 @@
 
   // 启动
   // 离线单文件里没有 ../学习站，返回按钮就直接指向线上总站
-  if (location.protocol === 'file:') {
+  if (location.protocol === 'file:' && !window.FocusStudy) {
     var hubBack = document.querySelector('.hub-back-link');
     if (hubBack) hubBack.setAttribute('href', 'https://hana0-byt.github.io/yufang-quiz/');
   }

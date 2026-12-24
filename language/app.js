@@ -108,8 +108,8 @@
     var maxC = Math.max.apply(null, last7.map(function (x) { return x.c; }).concat([1]));
 
     var html = '<section class="hero fade-in"><div class="eyebrow">DAILY LANGUAGE LAB</div>' +
-      '<h1>从生活场景里，<br>把语言用起来。</h1>' +
-      '<p>不背孤立的单词表。每天一个真实场景：英语能开口、日语能旅行、中文表达更清楚。进度只存在你自己的浏览器里。</p>' +
+      '<h1>日常语言</h1>' +
+      '<p>英语情景会话、日语入门与中文表达。</p>' +
       '<div class="hero-stats">' +
       '<div class="stat"><b>' + streak() + ' 天</b><span>连续学习</span></div>' +
       '<div class="stat"><b>' + tasksDone + ' / 3</b><span>今日任务</span></div>' +
@@ -127,7 +127,7 @@
           '<a class="btn small ghost" href="' + t.href + '">去学</a></div>';
       }).join('') + '</div></section>';
 
-    html += '<section class="section"><div class="section-head"><div><div class="eyebrow">THREE TRACKS</div><h2>三个板块</h2></div></div><div class="grid">' +
+    html += '<section class="section"><div class="section-head"><div><div class="eyebrow">THREE TRACKS</div><h2>语言课程</h2></div></div><div class="grid">' +
       langCard('en', 'EN', 'ENGLISH', '英语 · 生活场景', '点咖啡、问路、课堂提问、表达观点——8 个真实场景，学完就能用。', pe, '已学 ' + pe.done + ' / ' + pe.total + ' 课') +
       langCard('jp', 'あ', '日本語', '日语 · 从零开始', '五十音起步，问候、便利店、餐厅、交通，循序渐进为旅行和交流打底。', pj, '已学 ' + pj.done + ' / ' + pj.total + ' 课') +
       '<a class="card hoverable lang-card zh" href="#/zh"><div class="lang-mark">中</div><div class="lang-kicker">CHINESE COMMUNICATION</div><h3>中文表达训练</h3><p class="desc">接话、叙事、观点、即兴、演讲——7 类训练，话题 + 作答 + 自评 + 示范对照。</p>' +
@@ -507,10 +507,14 @@
     else if (page === 'favorites') html = viewFavorites();
     else if (page === 'records') html = viewRecords();
     else html = viewHome();
+    document.body.dataset.view=page;
     app.innerHTML = html;
     document.querySelectorAll('[data-nav]').forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-nav') === navKey); });
     window.scrollTo(0, 0);
-    if (page === 'lesson') { var l = lessonById(parts[1]); if (l && l.quiz) bindQuiz(l); }
+    if (page === 'lesson') { var l = lessonById(parts[1]); if (l && l.quiz) {
+      bindQuiz(l);
+      if(parts[2]!=null) requestAnimationFrame(()=>app.querySelectorAll('.quiz-q')[Number(parts[2])]?.scrollIntoView({block:'center'}));
+    } }
     if (page === 'train') bindTrain(parts[1], parseInt(parts[2], 10) || 0);
     if (page === 'records') bindRecords();
   }

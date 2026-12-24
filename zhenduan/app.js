@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'zhenduan-review-v1';
-  var VERSION = '1.1.5';
+  var VERSION = '2.0.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -113,6 +113,7 @@
       session: null,
       recall: null,
       lastGroup: null,
+      notebook: {}, readAt: {},
       settings: { theme: 'auto', font: 'standard', autoExplain: false }
     };
   }
@@ -132,6 +133,11 @@
     var s = defaultState();
     if (!raw || typeof raw !== 'object') return s;
 
+    s.notebook = StudyRoom.cleanBook(raw.notebook);
+    CHAPTERS.forEach(function(ch){
+      var section = raw.readAt && raw.readAt[ch.i];
+      if(Number.isInteger(section) && section >= 0 && section < ch.sections.length) s.readAt[ch.i] = section;
+    });
     if (raw.records && typeof raw.records === 'object') {
       Object.keys(raw.records).forEach(function (id) {
         var q = byId.get(id), r = raw.records[id];
@@ -261,7 +267,7 @@
   }
   var state = loadState();
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 空间不足或禁用时静默 */ }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
   }
   function applySettings() {
     document.documentElement.setAttribute('data-theme', state.settings.theme === 'auto' ? '' : state.settings.theme);
@@ -413,6 +419,7 @@
     opts = opts || {};
     ids = (ids || []).filter(function (id) { return byId.has(id); });
     if (!ids.length) { toast('这里还没有题'); return; }
+    if (state.session && !window.confirm('将替换尚未完成的答题进度，已计分的记录会保留。开始新练习吗？')) return;
     state.session = {
       ids: ids.slice(),
       idx: clamp(Number(opts.idx) || 0, 0, ids.length - 1),
@@ -589,6 +596,7 @@
     opts = opts || {};
     ids = (ids || []).filter(function (k) { return reciteByKey.has(k); });
     if (!ids.length) { toast('这里还没有背诵卡'); return; }
+    if(state.recite.session && !state.recite.session.finished && !window.confirm('要换一组背诵吗？已记住的卡片会保留。')) return;
     state.recite.session = {
       ids: shuffle(ids),
       origin: ids.slice(),
@@ -968,7 +976,7 @@
           '</span>' +
         '</div>' +
         '<div class="q-stem">' + esc(q.q) + '</div>' +
-        '<p class="q-hint">' + (exam ? '点选项作答，交卷前可以改选 · 键盘 1–5 也能选' : (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
+        '<p class="q-hint">' + (exam ? '点选项作答，交卷前可以改选 · 键盘 1–5 也能选' : (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答，完成本组后可重练' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
         '<div class="options">' + opts + '</div>' +
         banner +
         (reveal ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
@@ -1275,7 +1283,7 @@
     }).join('');
 
     return '<div class="page-head"><span class="eyebrow">学习报告</span><h1>看哪里该回头补</h1>' +
-      '<p>正确率按每题最近一次作答计算；背选择题和背诵卡不计入自测正确率。报告只存储在当前浏览器。</p></div>' +
+      '<p>正确率按每题最近一次作答计算；背选择题和背诵卡不计入自测正确率。</p></div>' +
       overview +
       '<div class="report-panel"><h2>最该回头看的章节</h2>' + weakHtml + '</div>' +
       bars +
@@ -1422,7 +1430,8 @@
     var data = {
       app: 'zhenduan-review', version: VERSION, exportedAt: new Date().toISOString(),
       records: state.records, cards: state.cards, visited: state.visited, stars: state.stars,
-      recite: { log: state.recite.log },
+      recite: state.recite, session: state.session, recall: state.recall,
+      notebook: state.notebook, readAt: state.readAt,
       lastChapter: state.lastChapter, daily: state.daily, settings: state.settings, lastGroup: state.lastGroup
     };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1441,14 +1450,18 @@
     reader.onload = function () {
       try {
         var raw = JSON.parse(String(reader.result || ''));
-        if (!raw || typeof raw !== 'object') throw new Error('bad file');
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw) || (raw.app && raw.app !== 'zhenduan-review') || !raw.records || typeof raw.records !== 'object') throw new Error('bad file');
         if (!window.confirm('导入会覆盖当前全部做题、错题本、背诵记录和看过的章节（外观设置保留文件里的）。确定继续？')) return;
         var keep = state.settings;
         var s = normalizeState(raw);
         if (!raw.settings) s.settings = keep;
-        s.session = null; s.recall = null; s.recite.session = null;
+        // A pre-V2 export cannot contain notes. Preserve existing annotations in that case.
+        if (!raw.notebook) s.notebook = state.notebook;
+        if (!raw.readAt) s.readAt = state.readAt;
+        var previous = state;
         state = s;
-        save(); applySettings(); render();
+        if(!save()){ state = previous; toast('保存失败，原记录已保留'); return; }
+        applySettings(); render();
         toast('记录已导入');
       } catch (e) {
         toast('这个文件读不出来，确认是本站导出的 JSON 记录吗？');
@@ -1457,7 +1470,7 @@
     reader.readAsText(file, 'utf-8');
   }
   function resetProgress() {
-    if (!window.confirm('确定清空全部做题记录、错题本、收藏、背诵记录和看过的章节吗？这个操作不能撤销。')) return;
+    if (!window.confirm('确定清空全部做题记录、错题本、笔记、收藏、背诵记录和看过的章节吗？这个操作不能撤销。')) return;
     var keep = state.settings;
     state = defaultState();
     state.settings = keep;
@@ -1518,6 +1531,8 @@
         var c = compareById.get(cid) || COMPARE[0];
         if (c) title = c.title + ' · 对比速记';
         break;
+      case '/question':
+        html = FocusStudy.question(byId.get(route.params.get('id')),esc,true); title = '单题练习'; break;
       case '/quiz':
         if (state.session) { html = viewQuiz(); title = '自测 · ' + state.session.title; }
         else { html = viewQuizHub(); title = '自测刷题 · 诊断学'; }
@@ -1543,7 +1558,10 @@
     setActiveNav(route.path);
     syncExamTimer();
     afterRender(route);
-    StudyRoom.mount(APP,route.path,state);
+    StudyRoom.mount(APP,route.path,state,{
+      save,stats:chapterStats,reciteStats,recite:RECITE,startRecite,
+      question:state.session && byId.get(state.session.ids[state.session.idx])
+    });
   }
   function afterRender(route) {
     if (route.path === '/search') {
@@ -1747,7 +1765,7 @@
 
   // 启动
   // 离线单文件里没有 ../学习站，返回按钮就直接指向线上总站
-  if (location.protocol === 'file:') {
+  if (location.protocol === 'file:' && !window.FocusStudy) {
     var hubBack = document.querySelector('.hub-back-link');
     if (hubBack) hubBack.setAttribute('href', 'https://hana0-byt.github.io/yufang-quiz/');
   }

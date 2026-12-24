@@ -6,6 +6,7 @@
   var DATA = window.QUIZ_DATA || [];
   var CHAPTERS = window.QUIZ_CHAPTERS || [];
   var META = window.QUIZ_META || { version: '1.0.0', updatedAt: '' };
+  META = Object.assign({}, META, {version:'2.0.0'});
   var LEGACY = window.QUIZ_LEGACY_MAP || {};
   var KNOW = window.YUFANG_KNOWLEDGE || { chapters: [] };
   var KNOW_BY_CI = {};
@@ -158,6 +159,11 @@
         ss.bank = ids.some(isXtId) ? 'xt' : '';
         if (raw.session.study) ss.study = true;
         if (raw.session.fresh) ss.fresh = true;
+        ss.pending = {};
+        Object.entries(raw.session.pending||{}).forEach(function(pair){
+          var id=mapId(pair[0]), q=allById.get(id);
+          if(q && ids.includes(id) && isMultiQ(q)) ss.pending[id]=cleanSel(pair[1],q);
+        });
         ss.attempts = {};
         if (raw.session.attempts && typeof raw.session.attempts === 'object') {
           Object.keys(raw.session.attempts).forEach(function (oldId) {
@@ -811,6 +817,7 @@
   function startSingle(id) {
     var q = allById.get(id);
     if (!q) return;
+    if (state.session && !window.confirm('切换到单题练习？当前组的位置将由新练习替换。')) return;
     startSession([id], qChapterTitle(q), { kind: 'single', fresh: true });
   }
   function masterQuestion(id) {
@@ -864,6 +871,7 @@
       }
       cur = cur.indexOf(letter) >= 0 ? cur.replace(letter, '') : sortSel(cur + letter);
       s.pending[q.id] = cur;
+      save();
       render();
       return;
     }
@@ -1462,8 +1470,8 @@
 
     var hero = '<section class="hero">' +
       '<div class="hero-eyebrow">Preventive Medicine</div>' +
-      '<h1>预防医学，一题一题过。</h1>' +
-      '<p class="hero-sub">共 ' + total + ' 题，按《预防医学》习题集章节整理。点选项直接判分，答完就能看解析；错题自动进错题本，连对 2 次移出。</p>' +
+      '<h1>预防医学</h1>' +
+      '<p class="hero-sub">共 ' + total + ' 题，按《预防医学》习题集章节整理。</p>' +
       '<div class="hero-chips">' +
         '<span class="hero-chip"><b>' + done + '</b>/' + total + ' 已做</span>' +
         '<span class="hero-chip">知识点 <b>' + knowDone + '</b>/' + CHAPTERS.length + ' 章已背</span>' +
@@ -1471,7 +1479,7 @@
         '<span class="hero-chip">今日 <b>' + todayCount() + '</b> 题</span>' +
       '</div>' +
       '<div class="hero-actions">' +
-        '<a class="btn btn-white" href="#/knowledge">' + icon('book') + '先背知识点，再刷题</a>' +
+        '<a class="btn btn-white" href="#/knowledge">' + icon('book') + '背知识点</a>' +
         '<button type="button" class="btn btn-outline" data-act="random">' + esc(randomLabel) + '</button>' +
         '<button type="button" class="btn btn-outline" data-act="wrong-practice"' + (wc.book ? '' : ' disabled') + '>' + esc(wrongLabel) + '</button>' +
         (saved ? '<button type="button" class="btn btn-outline" data-act="reshuffle">重新随机（换个顺序从头刷）</button>' : '') +
@@ -1566,7 +1574,7 @@
 
     var foot = '<p class="home-foot">题库据《预防医学-习题(1).pdf》整理校对 · 共 ' + total + ' 题 · 站点 v' + esc(META.version) + '</p>';
 
-    return hero + resume + progress + quick + recent + chapters + backup + foot;
+    return '<div class="pre-home"><div>' + hero + resume + quick + recent + '</div><aside>' + progress + backup + '</aside>' + chapters + foot + '</div>';
   }
 
   // ---------- 学习通作业题专区 ----------
@@ -2455,7 +2463,7 @@
     return false;
   }
   function checkUpdate(manual) {
-    if (location.protocol === 'file:') {
+    if (location.protocol === 'file:' && !window.FocusStudy) {
       if (manual) toast('这是离线文件，不会自动更新');
       return;
     }
@@ -2507,6 +2515,8 @@
     var html = '';
     if (path === '/home' || path === '/') {
       html = viewHome(); view = 'home';
+    } else if (path === '/question') {
+      html = FocusStudy.question(allById.get(hashParam('id')),esc,false); view = 'search';
     } else if (path === '/custom') {
       html = viewCustom();
     } else if (path === '/xuetong') {
@@ -2543,6 +2553,7 @@
     document.body.dataset.anno = (annoOn && (path === '/practice' || path === '/exam')) ? 'on' : '';
     APP.innerHTML = html;
     setActiveNav(path);
+    FocusStudy.prevention(APP,path,state,state.session && allById.get(state.session.ids[state.session.idx]));
     initAnnotationLayers();
     if (path === '/search') {
       renderSearch();
@@ -2794,7 +2805,7 @@
 
   // ---------- 启动 ----------
   function init() {
-    if (location.protocol === 'file:') {
+    if (location.protocol === 'file:' && !window.FocusStudy) {
       var hubBack = document.querySelector('.hub-back-link');
       if (hubBack) hubBack.setAttribute('href', 'https://hana0-byt.github.io/yufang-quiz/');
     }

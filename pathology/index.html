@@ -3,42 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#8b2f3f">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="病理学期末复习：12 章 PPT 精讲、21 组对比速记、340 道自编自测题（含拓展题，期末模拟默认排除）、48 张主动回忆卡、错题本和学习报告。">
   <title>病理学 · 期末冲刺</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="app.css?v=1.4.5">
-  <style>
-    /* 押题专区：金色区分，与原酒红主题明显不同 */
-    .yati-nav{color:#92400e!important;font-weight:800}
-    .yati-nav .yati-dot{display:inline-block;background:#f59e0b;color:#fff;border-radius:999px;font-size:10px;padding:1px 6px;margin-left:4px;vertical-align:2px}
-    .tabbar a.yati-tab{color:#b45309;font-weight:800}
-    .yati-banner{display:block;text-decoration:none;margin:14px 0;padding:18px;border-radius:18px;color:#451a03;background:linear-gradient(135deg,#fde68a,#f59e0b 55%,#ea580c);box-shadow:0 10px 28px rgba(234,88,12,.35);border:2px solid #fff7ed}
-    .yati-banner .yb-tag{display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px}
-    .yati-banner h2{margin:8px 0 4px;font-size:26px;color:#451a03}
-    .yati-banner p{margin:0;color:#451a03;font-weight:600}
-    .yati-banner .yb-go{display:inline-block;margin-top:12px;background:#451a03;color:#fde68a;font-weight:800;padding:9px 18px;border-radius:999px}
-    .yati-head{padding:20px;border-radius:18px;margin-bottom:14px;color:#451a03;background:linear-gradient(135deg,#fef3c7,#fbbf24 60%,#f97316);border:2px solid #fff7ed;box-shadow:0 10px 28px rgba(234,88,12,.30)}
-    .yati-head h1{margin:6px 0;color:#451a03}
-    .yati-head p{color:#451a03;font-weight:600}
-    .btn.yati-btn{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#ea580c;color:#fff;font-weight:800}
-    /* 折叠卡固定米底深字：自动深色时 data-theme=""，不能靠主题选择器，否则浅色字落在米底上看不清 */
-    details.yati-card{border:2px solid #f59e0b!important;background:#fffbeb!important;color:#451a03!important;border-radius:14px;margin:0 0 12px}details.yati-card *{color:#451a03!important}
-    details.yati-card summary{color:#451a03!important;cursor:pointer;font-size:16px;line-height:1.5}
-    details.yati-card summary b{color:#451a03!important}
-    details.yati-card>div{color:#451a03!important}
-    .yati-jump{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
-    .yati-jump button{border:0;border-radius:16px;padding:16px 10px;font-size:17px;font-weight:900;cursor:pointer;background:#451a03;color:#fde68a;box-shadow:0 6px 18px rgba(69,26,3,.35)}
-    .yati-jump button small{display:block;font-size:12px;font-weight:700;opacity:.85;margin-top:3px}
-    .yati-jump button.hot{background:linear-gradient(135deg,#dc2626,#ea580c);color:#fff;font-size:19px}
-    .yati-sec{scroll-margin-top:90px}
-    @media (prefers-color-scheme:dark){html:not([data-theme="light"]) .yati-nav{color:#fbbf24!important}html:not([data-theme="light"]) .tabbar a.yati-tab{color:#fbbf24}}
-    html[data-theme="dark"] .yati-nav{color:#fbbf24!important}
-    html[data-theme="dark"] .tabbar a.yati-tab{color:#fbbf24}
-  </style>
+  <link rel="stylesheet" href="app.css?v=2.0.0">
 
-<link rel="stylesheet" href="../studio.css?v=1">
-<link rel="stylesheet" href="../room.css?v=3">
+
+<link rel="stylesheet" href="../room.css?v=2.0.0">
 </head>
 <body data-course="pathology" data-font="standard">
   <header class="topbar">
@@ -49,7 +21,7 @@
         <span class="brand-text">病理学<small>期末复习</small></span>
       </a>
       <nav class="nav" aria-label="主导航">
-        <a href="#/home" data-nav="home">首页</a>
+        <a href="#/home" data-nav="home">课程</a>
         <a href="#/recite" data-nav="recite">背诵</a>
         <a href="#/learn" data-nav="learn">学习</a>
         <a href="#/compare" data-nav="compare">对比</a>
@@ -72,7 +44,7 @@
   <nav class="tabbar" aria-label="底部导航">
     <a href="#/home" data-nav="home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
-      <span>首页</span>
+      <span>课程</span>
     </a>
     <a href="#/learn" data-nav="learn">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.8 8 1 2.5-1.8 5-2 8-1V19c-3-1-5.5-.8-8 1-2.5-1.8-5-2-8-1V5.5Z"/><path d="M12 6.5V20"/></svg>
@@ -105,17 +77,18 @@
   <input type="file" id="import-file" accept=".json,application/json" hidden>
   <noscript><p class="noscript">这个页面需要启用 JavaScript 才能复习。</p></noscript>
 
-  <script src="data-chapters-1.js?v=1.4.5"></script>
-  <script src="data-chapters-2.js?v=1.4.5"></script>
-  <script src="data-comparisons.js?v=1.4.5"></script>
-  <script src="data-quiz-1.js?v=1.4.5"></script>
-  <script src="data-quiz-2.js?v=1.4.5"></script>
-  <script src="data-recall.js?v=1.4.5"></script>
-  <script src="data-yati.js?v=1.4.5"></script>
+  <script src="../focus.js?v=2.0.0"></script>
+  <script src="data-chapters-1.js?v=2.0.0"></script>
+  <script src="data-chapters-2.js?v=2.0.0"></script>
+  <script src="data-comparisons.js?v=2.0.0"></script>
+  <script src="data-quiz-1.js?v=2.0.0"></script>
+  <script src="data-quiz-2.js?v=2.0.0"></script>
+  <script src="data-recall.js?v=2.0.0"></script>
+  <script src="data-yati.js?v=2.0.0"></script>
 
-  <script src="../room.js?v=3"></script>
-  <script src="app.js?v=1.4.5"></script>
-  <script src="../update-check.js?v=1.4.5" data-version="1.4.5" data-version-url="version.json"></script>
-  <script src="../cloud-sync.js?v=1.4.5"></script>
+  <script src="../room.js?v=2.0.0"></script>
+  <script src="app.js?v=2.0.0"></script>
+  <script src="../update-check.js?v=2.0.0" data-version="2.0.0" data-version-url="version.json"></script>
+  <script src="../cloud-sync.js?v=2.0.0"></script>
 </body>
 </html>
