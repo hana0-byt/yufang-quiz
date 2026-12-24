@@ -13,18 +13,31 @@ window.StudyRoom = (() => {
     const rec=cards(null),max=Math.max(1,...days.map(d=>d.total));
     let html='<div class="room"><div class="study-main"><div class="r-title"><div><small>'+en+'</small><h1>'+title+'</h1></div>'+link('search','搜索考点　⌕')+'</div>';
     html+='<section class="lesson-cover"><div><small>'+(state.lastChapter?'继续学习':'从这里开始')+'　 /　 CH. '+num(c.i)+'</small><h2>'+esc(c.tab)+'</h2><p>'+esc(c.sub||c.title)+'</p>'+link('learn?ch='+c.i,(state.lastChapter?'继续精讲':'阅读精讲')+'　→')+'</div><div class="books" aria-hidden="true"><i></i><i></i><i></i><b>✳</b></div></section>';
-    if(session)html+='<a class="ongoing" href="#/quiz"><b>继续答题　'+esc(session.title)+'</b><span>'+(session.idx+1)+' / '+session.ids.length+'　→</span></a>';
-    if(deck&&!deck.finished)html+='<a class="ongoing" href="#/recite"><b>继续背诵　'+esc(deck.title)+'</b><span>'+(deck.pos+1)+' / '+deck.ids.length+'　→</span></a>';
+    const pool = Object.values(state.records || {}).filter(Boolean);
+    const consolidating = pool.filter(r=>r.inWrong && r.streak>=1).length;
+    const mastered = pool.filter(r=>r.mastered).length;
+    html+='<div class="home-tools">'+link('recite','开始背诵')+
+      (session?'<button type="button" data-act="resume">继续上次答题</button>':'<button type="button" data-act="start-all">全部随机自测</button>')+
+      link('compare','对比速记')+link('quick','考前速查')+
+      (course==='zhenduan'?'':link('yati',course==='yaoli'?'药理押题专区':'病理押题专区'))+'</div>';
+    if(session)html+='<a class="ongoing" href="#/quiz"><b>继续答题　'+esc(session.title)+'</b><span>'+(session.study?'背题 · ':'')+(session.idx+1)+' / '+session.ids.length+'　→</span></a>';
+    if(deck&&!deck.finished)html+='<a class="ongoing" href="#/recite"><b>继续背诵　'+esc(deck.title)+'</b><span>'+'第 '+(deck.round||1)+' 轮 · '+(deck.pos+1)+' / '+deck.ids.length+'　→</span></a>';
     html+='<div class="r-title"><h2>课程目录</h2><select id="course-filter" aria-label="筛选章节"><option value="all">全部章节</option><option value="unread">还没读过</option><option value="unanswered">自测未完成</option><option value="weak">有错题待练</option></select></div><div class="syllabus">';
     chapters.forEach(ch=>{
       const st=stats(ch.i),rs=cards(ch.i),seen=state.visited[ch.i],weak=wrong.includes(ch.i);
-      html+='<section class="lesson-row" data-filters="all '+(!seen?'unread ':'')+(st.total>st.done?'unanswered ':'')+(weak?'weak':'')+'"><a href="#/learn?ch='+ch.i+'"><span>'+num(ch.i)+'</span><div><strong>'+esc(ch.tab)+'</strong><p>'+esc(ch.pages||'')+'　·　'+ch.sections.length+' 个考点'+(weak?'　·　有错题':'')+'</p></div></a><div class="r-actions">'+
+      html+='<section class="lesson-row" data-filters="all '+(!seen?'unread ':'')+(st.total>st.done?'unanswered ':'')+(weak?'weak':'')+'"><a href="#/learn?ch='+ch.i+'"><span>'+num(ch.i)+'</span><div><strong>'+esc(ch.title)+'</strong><p>'+esc(ch.sub||'')+'</p><p>'+esc(ch.pages||'')+(seen?' · 已看过':'')+(st.done?' · 正确率 '+st.acc+'%':'')+'　·　'+ch.sections.length+' 个考点'+(weak?'　·　有错题':'')+'</p></div></a><div class="r-actions">'+
       (rs.total?'<button data-act="recite-ch" data-ch="'+ch.i+'">背诵　'+rs.known+'/'+rs.total+bar(rs.known,rs.total)+'</button>':'')+
       (st.total?'<button data-act="start-chapter-quiz" data-ch="'+ch.i+'">自测　'+st.done+'/'+st.total+bar(st.done,st.total)+'</button>':'')+
+      (st.total?'<button type="button" class="study-shortcut" data-act="start-chapter-study" data-ch="'+ch.i+'">背选择题</button>':'')+
       link('learn?ch='+ch.i,seen?'再读 ↗':'精讲 ↗')+'</div></section>';
     });
     html+='</div><p id="no-chapter" hidden>没有符合条件的章节，换个筛选试试。</p></div>';
     html+='<aside class="study-aside"><div class="widget"><div class="r-title"><h3>学习进度</h3>'+link('report','报告 ↗')+'</div><div class="r-metric"><div class="dial" style="--pct:'+percent(roll.done,roll.total)+'%"><b>'+percent(roll.done,roll.total)+'%</b></div><div><strong>'+roll.done+' / '+roll.total+'</strong><p>课件自测完成量</p></div></div>'+
+      '<div class="r-line">今日练习<b>'+days.at(-1).total+' 次</b></div>'+
+      '<div class="r-line">自测做对 / 正确率<b>'+roll.good+' / '+(roll.done?roll.acc+'%':'—')+'</b></div>'+
+      '<div class="r-line">未做自测<b>'+(roll.total-roll.done)+'</b></div>'+
+      '<div class="r-line">错题 / 待巩固 / 已掌握<b>'+(wrong.length-consolidating)+' / '+consolidating+' / '+mastered+'</b></div>'+
+      '<p>错题连续答对 2 次后移出</p>'+
       '<div class="r-line">已记住的卡片<b>'+rec.known+' / '+rec.total+'</b></div>'+bar(rec.known,rec.total)+
       '<div class="r-line">已读章节<b>'+chapters.filter(x=>state.visited[x.i]).length+' / '+chapters.length+'</b></div>'+bar(chapters.filter(x=>state.visited[x.i]).length,chapters.length)+'</div>';
     html+='<div class="widget fast"><h3>快速复习</h3>'+
@@ -121,6 +134,12 @@ window.StudyRoom = (() => {
     if(path==='/home'){
       const filter=app.querySelector('#course-filter');
       if(!filter)return;
+      // Starting a different practice set replaces the existing saved position.
+      if (state.session) app.querySelectorAll('.lesson-row [data-act^="start-chapter-"]').forEach(button=>{
+        button.addEventListener('click',e=>{
+          if(!window.confirm('这会替换尚未完成的答题进度，已计分的记录会保留。要开始吗？')) e.stopPropagation();
+        });
+      });
       filter.onchange=()=>{
         const rows=[...app.querySelectorAll('.lesson-row')];
         rows.forEach(x=>x.hidden=!x.dataset.filters.split(' ').includes(filter.value));

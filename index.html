@@ -15,7 +15,7 @@
 <main><section id="focus"><small id="tag">STUDY HUB　 /　 期末复习</small>
 <h1 id="headline">药理学</h1><p id="summary">从抗菌药物开始，跟着 45 页课件逐章复习。</p>
 <div id="actions"><a href="./yaoli/index.html#/learn">开始精讲　→</a><a href="./yaoli/index.html#/yati">押题练习</a></div></section>
-<div class="tools"><h2>我的课程</h2><label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="搜索课程、章节或考点" aria-label="搜索课程、章节或考点"><kbd>/</kbd></label></div>
+<div class="tools" id="subjects"><h2>我的课程</h2><label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="搜索课程、章节或考点" aria-label="搜索课程、章节或考点"><kbd>/</kbd></label></div>
 <section id="results" aria-live="polite"></section>
 <div class="subject-grid"><a class="subject yaoli" href="./yaoli/" aria-label="进入药理学复习站">
             <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13 13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7ZM8 9l7 7"/></svg></i><span>↗</span></div><div class="sub-kicker">PHARMACOLOGY</div>
@@ -95,7 +95,7 @@
             </div>
 
           </a></div>
-<footer><details><summary>学习进度保存在哪里？</summary>未登录时，进度保存在当前浏览器。登录后可同步课程记录。换设备前请确认同步成功，重要记录建议先导出备份。最近打开的课程仅在本机记录。</details><span>学习站　/　STUDY HUB</span></footer></main>
+<footer><details id="how"><summary>怎么用 · 进度与分享</summary>点击课程即可学习，右上角可复制链接分享给同学。未登录时，进度保存在当前浏览器。登录后可同步课程记录。换设备前请确认同步成功，重要记录建议先导出备份。最近打开的课程仅在本机记录。 <button type="button" data-share>复制本页链接</button></details><span>学习站　/　STUDY HUB</span></footer></main>
 <script>
 (()=>{
 const chapters=[[0,1,"抗菌药物：从耐药机制到青霉素过敏","耐药机制 · 青霉素 · 头孢 · 其他β-内酰胺 · 过敏防治","PPT 第 4–9 页"],[0,2,"激素与降糖：糖皮质激素、甲状腺、胰岛素与口服药","糖皮质激素 · 甲状腺 · 胰岛素 · 口服降糖药","PPT 第 10–17 页"],[0,3,"心血管：降压五类、心绞痛与强心苷","降压五类 · ACEI vs ARB · 心绞痛 · 硝酸酯 · 强心苷","PPT 第 18–23 页"],[0,4,"药动学：ADME、首过效应与五个参数","ADME · 首过效应 · 蛋白结合 · 肝药酶 · 参数","PPT 第 24–29 页"],[0,5,"药效学：量效关系、效能效价与受体拮抗","量效关系 · 效能/效价 · ED50/LD50 · ADR · 受体拮抗","PPT 第 30–34 页"],[0,6,"传出神经：胆碱能、有机磷中毒与肾上腺素能","胆碱能 · 有机磷中毒 · 肾上腺素能 · 阻断药","PPT 第 35–39 页"],[0,7,"中枢与镇痛：镇静催眠、氯丙嗪与吗啡","BZD vs 巴比妥 · 氯丙嗪 · 吗啡","PPT 第 40–42 页"],[0,8,"附录：复习地图 · 录音索引","7 组地图 · 录音时间索引 · 转写边界","PPT 第 2、45 页"],[1,1,"细胞和组织的适应与损伤","适应 · 变性 · 坏死 · 凋亡","PPT 第 4–5 页"],[1,2,"损伤的修复","再生 · 肉芽组织 · 创伤愈合","PPT 第 6–7 页"],[1,3,"局部血液循环障碍","淤血 · 血栓 · 栓塞 · 梗死","PPT 第 8–10 页"],[1,4,"炎症","基本病变 · 分类 · 肉芽肿性炎","PPT 第 11–13 页"],[1,5,"肿瘤","异型性 · 分级分期 · 良恶性 · 转移","PPT 第 14–17 页"],[1,6,"心血管系统疾病","动脉粥样硬化 · 心梗 · 高血压 · 风湿","PPT 第 18–22 页"],[1,7,"呼吸系统疾病","两大肺炎 · 慢阻肺 · 肺癌","PPT 第 23–24 页"],[1,8,"消化系统疾病","胃炎 · 溃疡 · 肝炎 · 肝硬化","PPT 第 25–27 页"],[1,9,"淋巴造血系统疾病","反应性增生 · 霍奇金 · 非霍奇金","PPT 第 28–30 页"],[1,10,"泌尿系统疾病","肾小球肾炎 · 肾盂肾炎","PPT 第 31–32 页"],[1,11,"生殖系统疾病","宫颈 · 宫体 · 滋养层细胞疾病","PPT 第 33–35 页"],[1,12,"神经系统疾病","基本病变 · 乙脑流脑 · 帕金森/阿尔茨海默","PPT 第 36–38 页"],[2,1,"发热与热型","测温 · 分度 · 六种热型","PPT 第 5–7 页"],[2,2,"皮肤黏膜出血","血小板/血管 vs 凝血因素","PPT 第 8 页"],[2,3,"水肿","心源 · 肾源 · 肝源 · 两条压力线一条白蛋白线","PPT 第 9–10 页"],[2,4,"呼吸困难与突发急症","七类呼吸 · 突发胸痛四急症","PPT 第 11–12 页"],[2,5,"上消化道出血与腹痛","出血量阈值 · 餐前餐后 · 放射方向","PPT 第 13–14 页"],[2,6,"黄疸与慢性肝病","三类黄疸 · 常见病因 · 慢性肝病两条线","PPT 第 15–17 页"],[2,7,"眩晕与意识障碍","周围 vs 中枢 · 四级唤醒反应","PPT 第 18–19 页"],[2,8,"心力衰竭","左心衰 · 右心衰 · 体循环淤血四动作","PPT 第 20–22 页"],[2,9,"一般检查","基本方法 · 体位 · 皮肤 · 甲状腺 · 气管 · 血压","PPT 第 23–30 页"],[2,10,"呼吸系统查体","视触叩听 · 实变/积液/气胸","PPT 第 31–37 页"],[2,11,"循环系统查体","心尖 · 瓣膜区 · 心音 · 杂音 · 脉搏","PPT 第 38–44 页"],[2,12,"腹部检查","视触叩听 · 腹水 · 门脉高压 · 胰腺炎","PPT 第 45–52 页"],[2,13,"临床沟通与人文","检查前 · 中 · 后","PPT 第 53 页"]];
@@ -284,7 +284,8 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
         } catch (e) { return false; }
       }
 
-      function share() {
+      if (location.hash === '#how') document.getElementById('how').open = true;
+  function share() {
         var url = location.href.split('#')[0];
         if (navigator.clipboard && window.isSecureContext) {
           navigator.clipboard.writeText(url).then(function () {

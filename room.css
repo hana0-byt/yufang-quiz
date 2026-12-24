@@ -109,3 +109,14 @@ body[data-course] [hidden]{display:none!important}
 @media(max-width:420px){.topbar-inner{padding-inline:9px;gap:5px}.topbar-inner .brand-mark{display:none}.topbar-inner .brand-text{font-size:15px}.lesson-cover>div:first-child{width:60%}.books{right:-17px;transform:scale(.43)}}
 @media(max-width:360px){.topbar-inner .brand-text{display:none}.topbar-inner .brand-mark{display:grid}.topbar-inner .hub-back-link{font-size:12px;padding:6px}.books{display:none}.lesson-cover>div:first-child{width:100%}}
 }
+
+@media screen {
+  .home-tools {display:flex; flex-wrap:wrap; gap:8px 16px; margin:14px 0;}
+  .home-tools>* {font-size:14px; min-height:44px; display:flex; align-items:center; color:var(--brand); font-weight:600;}
+  .room .r-actions {display:grid; grid-template-columns:repeat(2,minmax(95px,1fr)); gap:6px 12px}
+  .room .r-actions>* {align-content:center;min-height:44px; text-align:center; font-size:14px;}
+  .room .r-actions .study-shortcut {color:var(--brand); background:var(--brand-soft); border-radius:10px}
+  .room .lesson-row strong {overflow-wrap:anywhere;}
+  .r-line b {flex-shrink:0}
+  @media(max-width:680px){ .room .r-actions{grid-template-columns:repeat(2,minmax(0,1fr))} }
+}
