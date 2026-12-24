@@ -4,350 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b1e25">
-  <meta name="description" content="学习站：病理解剖学、诊断学、预防医学等课程复习入口。点开就能学，每个人的进度独立保存在自己的浏览器里。">
+  <meta name="description" content="学习站：病理解剖学、诊断学、预防医学等课程复习入口。支持本地学习与登录同步。">
   <meta property="og:title" content="学习站 · 一起学习">
-  <meta property="og:description" content="独乐乐不如众乐乐。病理解剖学、诊断学、预防医学的复习入口，点一格就能开始学。">
+  <meta property="og:description" content="独乐乐不如众乐乐。病理解剖学、诊断学、预防医学的复习入口，选一门就能开始学。">
   <meta property="og:type" content="website">
   <title>学习站 · 一起学习</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b1e25'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='bold' fill='%23f2e9d8'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
-  <style>
-    :root {
-      --bg: #f5f1ea;
-      --surface: #fffdfa;
-      --surface-2: #f8f3ec;
-      --ink: #21242c;
-      --muted: #6d6960;
-      --line: #e3dccd;
-      --chip: #ece5d8;
-      --shadow: 0 1px 2px rgba(43, 32, 22, .04), 0 12px 30px -20px rgba(64, 44, 28, .30);
-      --shadow-hover: 0 2px 4px rgba(43, 32, 22, .05), 0 26px 48px -22px rgba(64, 44, 28, .38);
-      --hero-text: #f2eadc;
-      --ease: cubic-bezier(.22, .61, .36, 1);
-      --ease-out: cubic-bezier(.16, 1, .3, 1);
-      --serif: Georgia, "Songti SC", "SimSun", serif;
-      color-scheme: light;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #121317;
-        --surface: #1b1d23;
-        --surface-2: #22242b;
-        --ink: #f0ebe1;
-        --muted: #a39d91;
-        --line: #2e3038;
-        --chip: #282a31;
-        --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 32px -20px rgba(0, 0, 0, .7);
-        --shadow-hover: 0 2px 4px rgba(0, 0, 0, .45), 0 24px 46px -20px rgba(0, 0, 0, .8);
-        color-scheme: dark;
-      }
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html { scroll-behavior: smooth; }
-    html, body { margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      background-image:
-        radial-gradient(1000px 520px at 95% -12%, rgba(178, 77, 96, .08), transparent 62%),
-        radial-gradient(860px 540px at -10% 24%, rgba(20, 140, 128, .06), transparent 58%);
-      background-attachment: fixed;
-      color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-      font-size: 16px;
-      line-height: 1.65;
-      -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
-    }
-    h1, h2, h3, p { margin: 0; }
-    a { color: inherit; text-decoration: none; }
-    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
-    svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    ::selection { background: rgba(139, 47, 63, .18); }
-    :focus-visible { outline: 2px solid #8b2f3f; outline-offset: 3px; border-radius: 8px; }
-    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
-    .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: 2.4px; text-transform: uppercase; }
-    .eyebrow::before { content: ""; width: 22px; height: 1.5px; background: currentColor; opacity: .55; }
-    #subjects, #how { scroll-margin-top: 78px; }
-
-    /* 顶栏 */
-    .topbar {
-      position: sticky; top: 0; z-index: 20;
-      background: color-mix(in srgb, var(--bg) 82%, transparent);
-      backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
-      border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-    }
-    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; }
-    .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; }
-    .brand-mark {
-      width: 37px; height: 37px; border-radius: 12px; display: grid; place-items: center;
-      background: linear-gradient(145deg, #2b2f3a, #171a21);
-      color: #f2e9d8; font-family: var(--serif); font-size: 20px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 8px 16px -10px rgba(0, 0, 0, .65);
-    }
-    .brand-text { font-size: 18px; line-height: 1.15; font-family: var(--serif); letter-spacing: .5px; }
-    .brand-text small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 2.4px; font-family: -apple-system, "Microsoft YaHei", sans-serif; }
-    .top-links { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-    .top-links a { padding: 7px 13px; border-radius: 999px; transition: color .18s var(--ease), background .18s var(--ease); }
-    .top-links a:hover { color: var(--ink); background: var(--chip); }
-
-    /* Hero */
-    .hero {
-      position: relative; overflow: hidden; margin-top: 26px; border-radius: 28px;
-      padding: 52px 48px 42px; color: var(--hero-text);
-      background: linear-gradient(118deg, #171a21 0%, #232029 58%, #2b2129 100%);
-      box-shadow: 0 30px 60px -34px rgba(15, 16, 20, .9);
-    }
-    .hero::before {
-      content: ""; position: absolute; inset: 0 0 auto; height: 1px; z-index: 1;
-      background: linear-gradient(90deg, transparent, rgba(232, 176, 106, .55) 35%, rgba(224, 106, 128, .45) 65%, transparent);
-    }
-    .hero-inner { position: relative; z-index: 2; max-width: 720px; }
-    .orb { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(70px); }
-    .orb-a { width: 420px; height: 420px; right: -130px; top: -180px; background: rgba(158, 62, 82, .5); }
-    .orb-b { width: 300px; height: 300px; right: 190px; bottom: -200px; background: rgba(20, 124, 116, .34); }
-    .orb-c { width: 240px; height: 240px; right: 40px; bottom: -130px; background: rgba(112, 88, 158, .32); }
-    .hero-watermark {
-      position: absolute; z-index: 1; right: 34px; top: 50%; transform: translateY(-52%);
-      font-family: var(--serif); font-size: 300px; line-height: 1; font-weight: 700;
-      color: transparent; -webkit-text-stroke: 1px rgba(242, 233, 216, .13);
-      pointer-events: none; user-select: none;
-    }
-    .hero .eyebrow { color: #e3b98f; }
-    .hero h1 {
-      margin-top: 16px; font-size: 52px; line-height: 1.24; letter-spacing: 1px;
-      font-family: var(--serif); font-weight: 700; color: #f8f1e5;
-    }
-    .hero p { margin-top: 16px; font-size: 15px; line-height: 1.95; color: rgba(243, 236, 225, .8); max-width: 620px; }
-    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-    .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-    .hero-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 999px; font-size: 12px; color: rgba(247, 240, 227, .85); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); }
-    .hero-chip b { color: #fff7e9; font-size: 14px; font-variant-numeric: tabular-nums; }
-
-    /* 按钮 */
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 999px; padding: 11px 22px; font-size: 14px; font-weight: 700; border: 1px solid transparent; transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), transform .18s var(--ease), box-shadow .18s var(--ease); line-height: 1.35; }
-    .btn svg { width: 18px; height: 18px; flex: none; }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:active { transform: translateY(0) scale(.97); }
-    .btn-light { background: #f2e9d8; color: #242630; box-shadow: 0 10px 22px -14px rgba(242, 233, 216, .55); }
-    .btn-light:hover { background: #fff6e6; }
-    .btn-ghost-light { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .24); color: #f2eadc; }
-    .btn-ghost-light:hover { background: rgba(255, 255, 255, .13); border-color: rgba(255, 255, 255, .42); }
-    .btn-dark { background: var(--ink); color: var(--bg); }
-    .btn-dark:hover { opacity: .88; }
-
-    /* 课程格子 */
-    .subjects { padding-top: 46px; }
-    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-    .section-head .eyebrow { color: var(--muted); }
-    .section-head h2 { margin-top: 8px; font-size: 30px; font-family: var(--serif); letter-spacing: .5px; }
-    .section-head p { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.7; }
-    .section-head p b { color: var(--ink); font-variant-numeric: tabular-nums; }
-    .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-    .subject {
-      position: relative; display: flex; flex-direction: column; min-height: 330px; overflow: hidden;
-      background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 24px 24px 18px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), var(--shadow);
-      transition: transform .22s var(--ease), border-color .22s var(--ease), box-shadow .22s var(--ease);
-    }
-    .subject::before {
-      content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
-      background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, transparent));
-      transform: scaleX(0); transform-origin: left; transition: transform .3s var(--ease);
-    }
-    a.subject:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--shadow-hover); }
-    a.subject:hover::before { transform: scaleX(1); }
-    .subject.patho { --accent: #8b2f3f; --accent-soft: #f5e2e4; --mark-ink: #fff; }
-    .subject.zhenduan { --accent: #1f5f8b; --accent-soft: #e1edf7; --mark-ink: #fff; }
-    .subject.yufang { --accent: #0e7c74; --accent-soft: #dff1ed; --mark-ink: #fff; }
-    .subject.jineng { --accent: #5b4b8a; --accent-soft: #ece8f6; --mark-ink: #fff; }
-    .subject.language { --accent: #a85b12; --accent-soft: #f6e8d5; --mark-ink: #fff; }
-    .sub-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
-    .sub-mark {
-      width: 56px; height: 56px; flex: none; border-radius: 16px; display: grid; place-items: center;
-      background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
-      color: var(--mark-ink);
-      font-family: var(--serif); font-size: 29px; font-weight: 700; line-height: 1;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 12px 24px -14px var(--accent);
-    }
-    .sub-status { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
-    .sub-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 2px; color: var(--accent); }
-    .subject h2 { margin: 5px 0 9px; font-size: 27px; line-height: 1.3; font-family: var(--serif); letter-spacing: .3px; }
-    .sub-desc { font-size: 13.5px; line-height: 1.85; color: var(--muted); flex: 1; }
-    .sub-progress { margin-top: 20px; }
-    .sub-bar { height: 5px; border-radius: 999px; background: var(--chip); overflow: hidden; }
-    .sub-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #fff)); transition: width .5s var(--ease); }
-    .sub-progress-text { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.5; font-variant-numeric: tabular-nums; }
-    .sub-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent); font-size: 11.5px; color: var(--muted); line-height: 1.5; }
-    .enter { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 800; white-space: nowrap; transition: transform .2s var(--ease); }
-    a.subject:hover .enter { transform: translateX(3px); }
-    .subject.soon { border-style: dashed; background: color-mix(in srgb, var(--surface-2) 62%, var(--surface)); }
-    .subject.soon:hover { transform: none; border-color: var(--line); box-shadow: var(--shadow); }
-    .subject.soon::before { display: none; }
-    .subject.soon .sub-status { background: var(--chip); color: var(--muted); }
-    .subject.soon h2, .subject.soon .sub-desc { opacity: .85; }
-    .soon-label { color: var(--muted); }
-
-    /* 怎么用 */
-    .how { margin-top: 26px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 30px 30px 24px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), var(--shadow); }
-    .how-head .eyebrow { color: var(--muted); }
-    .how-head h2 { margin-top: 8px; font-size: 27px; font-family: var(--serif); letter-spacing: .3px; }
-    .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 24px; }
-    .how-item { padding-top: 14px; border-top: 1px solid var(--line); }
-    .how-item b { font-family: var(--serif); font-size: 22px; color: var(--ink); letter-spacing: .5px; font-weight: 700; opacity: .28; font-variant-numeric: tabular-nums; }
-    .how-item h3 { margin: 6px 0 6px; font-size: 16px; }
-    .how-item p { font-size: 13px; line-height: 1.85; color: var(--muted); }
-    .share-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-      margin-top: 26px; padding: 20px 22px; border-radius: 18px;
-      background: linear-gradient(120deg, #1c1f27, #262029);
-      border: 1px solid rgba(255, 255, 255, .06);
-      color: #f2eadc;
-    }
-    .share-bar b { display: block; font-size: 15px; font-family: var(--serif); letter-spacing: .3px; }
-    .share-bar span { display: block; margin-top: 3px; font-size: 12px; color: rgba(242, 234, 220, .62); }
-    .share-bar .btn-dark { background: #f2e9d8; color: #242630; }
-    .share-bar .btn-dark:hover { background: #fff6e6; opacity: 1; }
-    .fine-print { margin-top: 14px; font-size: 12px; line-height: 1.8; color: var(--muted); }
-
-    /* 页脚与提示 */
-    .foot { display: flex; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 40px; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
-    .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; padding: 11px 18px; border-radius: 999px; box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .4); z-index: 50; opacity: 0; pointer-events: none; transition: opacity .22s var(--ease-out), transform .22s var(--ease-out); max-width: calc(100% - 32px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-    /* 入场动效 */
-    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-    main .wrap > section { animation: rise .5s var(--ease-out) both; }
-    main .wrap > section:nth-child(2) { animation-delay: .08s; }
-    main .wrap > section:nth-child(3) { animation-delay: .16s; }
-    .hero-inner > * { animation: rise .5s var(--ease-out) both; }
-    .hero-inner > *:nth-child(2) { animation-delay: .06s; }
-    .hero-inner > *:nth-child(3) { animation-delay: .12s; }
-    .hero-inner > *:nth-child(4) { animation-delay: .18s; }
-    .hero-inner > *:nth-child(5) { animation-delay: .24s; }
-    .subject { animation: rise .45s var(--ease-out) both; }
-    .subject:nth-child(2) { animation-delay: .05s; }
-    .subject:nth-child(3) { animation-delay: .1s; }
-    .subject:nth-child(4) { animation-delay: .15s; }
-    .subject:nth-child(5) { animation-delay: .2s; }
-    .subject:nth-child(n+6) { animation-delay: .25s; }
-
-    /* 深色适配 */
-    @media (prefers-color-scheme: dark) {
-      .subject.patho { --accent: #e78b99; --accent-soft: #3a2025; --mark-ink: #2a1218; }
-      .subject.zhenduan { --accent: #7fb6e6; --accent-soft: #17324a; --mark-ink: #0a1a28; }
-      .subject.yufang { --accent: #58c8b8; --accent-soft: #12332d; --mark-ink: #0a2420; }
-      .subject.jineng { --accent: #b3a2ee; --accent-soft: #2a2444; --mark-ink: #1b1530; }
-      .subject.language { --accent: #e8b06a; --accent-soft: #3a2c17; --mark-ink: #2a1e0c; }
-      .sub-mark { background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); box-shadow: none; }
-      .subject, .how { box-shadow: var(--shadow); }
-      a.subject:hover { box-shadow: var(--shadow-hover); }
-      :focus-visible { outline-color: #e78b99; }
-      .hero-watermark { -webkit-text-stroke-color: rgba(242, 233, 216, .1); }
-    }
-    @media (prefers-color-scheme: light) {
-      :focus-visible { outline-color: #8b2f3f; }
-    }
-
-    @media (max-width: 1060px) {
-      .hero-watermark { font-size: 230px; right: 10px; opacity: .8; }
-    }
-    @media (max-width: 860px) {
-      .wrap { padding: 0 16px; }
-      .topbar-inner { padding: 10px 16px; }
-      .top-links { gap: 2px; font-size: 12px; }
-      .hero { margin-top: 16px; padding: 36px 28px 30px; border-radius: 24px; }
-      .hero h1 { font-size: 40px; }
-      .hero-watermark { font-size: 190px; right: -8px; }
-      .how { padding: 24px 22px 20px; border-radius: 22px; }
-      .how-grid { grid-template-columns: 1fr; gap: 18px; }
-      .subject-grid { grid-template-columns: 1fr 1fr; }
-      .subject { min-height: 300px; }
-    }
-    @media (max-width: 640px) {
-      .top-links { display: none; }
-      .hero { padding: 30px 22px 26px; }
-      .hero h1 { font-size: 34px; letter-spacing: .5px; }
-      .hero p { font-size: 13.5px; line-height: 1.85; }
-      .hero-watermark { font-size: 150px; right: -18px; top: 30%; }
-      .hero-actions .btn { flex: 1 1 auto; }
-      .section-head { align-items: flex-start; flex-direction: column; gap: 6px; }
-      .section-head p { text-align: left; }
-      .section-head h2 { font-size: 25px; }
-      .subject-grid { grid-template-columns: 1fr; gap: 14px; }
-      .subject { min-height: 0; padding: 22px 20px 16px; border-radius: 20px; }
-      .subject h2 { font-size: 25px; }
-      .sub-desc { font-size: 13px; }
-      .share-bar { align-items: flex-start; flex-direction: column; padding: 18px; }
-      .share-bar .btn { width: 100%; }
-      .foot { flex-direction: column; gap: 6px; }
-    }
-    @media (max-width: 380px) {
-      .hero h1 { font-size: 30px; }
-      .hero-chips { gap: 6px; }
-      .hero-chip { font-size: 11px; padding: 5px 10px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after { transition: none !important; animation: none !important; }
-    }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div class="wrap topbar-inner">
-      <a class="brand" href="#top" aria-label="学习站首页">
-        <span class="brand-mark" aria-hidden="true">学</span>
-        <span class="brand-text">学习站<small>STUDY HUB</small></span>
-      </a>
-      <nav class="top-links" aria-label="页内导航">
-        <a href="#subjects">课程格子</a>
-        <a href="#how">怎么用</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="top">
-    <div class="wrap">
-      <section class="hero" aria-labelledby="hero-title">
-        <span class="orb orb-a" aria-hidden="true"></span>
-        <span class="orb orb-b" aria-hidden="true"></span>
-        <span class="orb orb-c" aria-hidden="true"></span>
-        <span class="hero-watermark" aria-hidden="true">学</span>
-        <div class="hero-inner">
-          <div class="eyebrow">STUDY HUB · 独乐乐不如众乐乐</div>
-          <h1 id="hero-title">选一门，开始学。</h1>
-          <p>一个人学会，不如一群人都会。把这一页发给同学——每个人打开后，做题记录、错题本和学习进度都只存在自己的浏览器里，互不影响。</p>
-          <div class="hero-actions">
-            <button type="button" class="btn btn-light" data-share>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.5M8.4 13.2l7.2 4.5"/></svg>
-              分享本页
-            </button>
-            <a class="btn btn-ghost-light" href="#subjects">看看课程格子</a>
-          </div>
-          <div class="hero-chips">
-            <span class="hero-chip"><b id="open-count">6</b> 门已开放</span>
-            <span class="hero-chip">不用注册 · 进度存本机</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="subjects" id="subjects" aria-labelledby="subjects-title">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">COURSES</div>
-            <h2 id="subjects-title">课程格子</h2>
-          </div>
-          <p><b id="subject-count">6</b> 格 · 点击进入 · 进度自动记在自己的浏览器里</p>
-        </div>
-
-        <div class="subject-grid">
-          <a class="subject yaoli" href="./yaoli/" aria-label="进入药理学复习站">
-            <div class="sub-top">
-              <div class="sub-mark" aria-hidden="true">药</div>
-              <span class="sub-status">已开放 · NEW</span>
-            </div>
-            <div class="sub-kicker">PHARMACOLOGY</div>
-            <h2>药理学 · 期末冲刺</h2>
-            <p class="sub-desc">45 页 PPT 考点精讲（7 组）、21 组对比速记、215 张背诵卡、197 道 PPT 自测题；另有医考帮题库押题 240 题 + 简答 12、错题本与学习报告。</p>
+  <link rel="stylesheet" href="./desk.css?v=1"></head>
+<body><header><strong><b>学</b> 学习站</strong><button data-share>分享本站 ↗</button><div id="hub-account"></div></header>
+<main><section id="focus"><small id="tag">STUDY HUB　 /　 期末复习</small>
+<h1 id="headline">药理学</h1><p id="summary">从抗菌药物开始，跟着 45 页课件逐章复习。</p>
+<div id="actions"><a href="./yaoli/index.html#/learn">开始精讲　→</a><a href="./yaoli/index.html#/yati">押题练习</a></div></section>
+<div class="tools"><h2>我的课程</h2><label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="搜索课程、章节或考点" aria-label="搜索课程、章节或考点"><kbd>/</kbd></label></div>
+<section id="results" aria-live="polite"></section>
+<div class="subject-grid"><a class="subject yaoli" href="./yaoli/" aria-label="进入药理学复习站">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13 13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7ZM8 9l7 7"/></svg></i><span>↗</span></div><div class="sub-kicker">PHARMACOLOGY</div>
+            <h2>药理学</h2>
+            <p>45 页课件精讲 · 21 组对比 · 240 道押题</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="yaoli-bar"></i></div>
               <div class="sub-progress-text">
@@ -355,16 +28,12 @@
                 <span id="yaoli-extra">已看 0 / 8 章 · 押题 0 / 240</span>
               </div>
             </div>
-            <div class="sub-foot"><span>PPT 精讲 · 背诵 · 自测 · 押题</span><span class="enter">进入复习 →</span></div>
+
           </a>
-          <a class="subject patho" href="./pathology/" aria-label="进入病理解剖学复习站">
-            <div class="sub-top">
-              <div class="sub-mark" aria-hidden="true">病</div>
-              <span class="sub-status">已开放</span>
-            </div>
-            <div class="sub-kicker">PATHOLOGY</div>
+<a class="subject patho" href="./pathology/" aria-label="进入病理解剖学复习站">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h5v10H9zM11 13v2M6 16h10M4 21h16M14 7a7 7 0 0 1 0 14"/></svg></i><span>↗</span></div><div class="sub-kicker">PATHOLOGY</div>
             <h2>病理解剖学</h2>
-            <p class="sub-desc">12 章 PPT 精讲、21 组对比速记、208 张背诵卡、340 道自编自测题。首页一键开始背诵，错题本连对 2 次自动移出。</p>
+            <p>12 章精讲 · 208 张背诵卡 · 病例分析</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="patho-bar"></i></div>
               <div class="sub-progress-text">
@@ -372,17 +41,12 @@
                 <span id="patho-extra">已看 0 / 12 章 · 已背 0 / 208 张</span>
               </div>
             </div>
-            <div class="sub-foot"><span>章节 · 对比 · 背诵 · 报告</span><span class="enter">进入学习 →</span></div>
-          </a>
 
-          <a class="subject zhenduan" href="./zhenduan/" aria-label="进入诊断学复习站">
-            <div class="sub-top">
-              <div class="sub-mark" aria-hidden="true">诊</div>
-              <span class="sub-status">已开放</span>
-            </div>
-            <div class="sub-kicker">DIAGNOSTICS</div>
+          </a>
+<a class="subject zhenduan" href="./zhenduan/" aria-label="进入诊断学复习站">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5a5 5 0 0 0 10 0V4M4 4h2m6 0h2M9 14v2a5 5 0 0 0 10 0v-3m0 0a2 2 0 1 1 .01 0"/></svg></i><span>↗</span></div><div class="sub-kicker">DIAGNOSTICS</div>
             <h2>诊断学</h2>
-            <p class="sub-desc">13 章 PPT 精讲、15 组对比速记、234 张背诵卡、119 道自编自测题。首页一键开始背诵，症状学、一般检查、心肺腹查体和临床沟通都在。</p>
+            <p>13 章精讲 · 体格检查与临床沟通</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="zhenduan-bar"></i></div>
               <div class="sub-progress-text">
@@ -390,17 +54,12 @@
                 <span id="zhenduan-extra">已看 0 / 13 章 · 已背 0 / 234 张</span>
               </div>
             </div>
-            <div class="sub-foot"><span>章节 · 对比 · 背诵 · 病例</span><span class="enter">进入学习 →</span></div>
-          </a>
 
-          <a class="subject yufang" href="./yufang/" aria-label="进入预防医学刷题站">
-            <div class="sub-top">
-              <div class="sub-mark" aria-hidden="true">预</div>
-              <span class="sub-status">已开放</span>
-            </div>
-            <div class="sub-kicker">PREVENTIVE MEDICINE</div>
+          </a>
+<a class="subject yufang" href="./yufang/" aria-label="进入预防医学刷题站">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg></i><span>↗</span></div><div class="sub-kicker">PREVENTIVE MEDICINE</div>
             <h2>预防医学</h2>
-            <p class="sub-desc">19 章、397 道习题，先把每章知识点背一遍再刷题。章节练习、随机刷题、背题、错题本、模拟考试和学习报告都在。</p>
+            <p>19 章知识点 · 章节练习与模拟考试</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="yufang-bar"></i></div>
               <div class="sub-progress-text">
@@ -408,17 +67,12 @@
                 <span id="yufang-extra">错题本 0 题 · 已背知识点 0 / 19 章</span>
               </div>
             </div>
-            <div class="sub-foot"><span>刷题 · 模拟考 · 报告</span><span class="enter">进入刷题 →</span></div>
-          </a>
 
-          <a class="subject jineng" href="./jineng/" aria-label="进入机能实验学刷题站">
-            <div class="sub-top">
-              <div class="sub-mark" aria-hidden="true">机</div>
-              <span class="sub-status">已开放</span>
-            </div>
-            <div class="sub-kicker">FUNCTIONAL EXPERIMENT</div>
+          </a>
+<a class="subject jineng" href="./jineng/" aria-label="进入机能实验学刷题站">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg></i><span>↗</span></div><div class="sub-kicker">FUNCTIONAL EXPERIMENT</div>
             <h2>机能实验学</h2>
-            <p class="sub-desc">15 章、196 道题：多选 / 不定项 / 流程排序。刷题、Muse 讲解、错题本、模拟考试和学习报告都在。</p>
+            <p>15 章实验 · 流程排序与多选练习</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="jineng-bar"></i></div>
               <div class="sub-progress-text">
@@ -426,17 +80,12 @@
                 <span id="jineng-extra">错题本 0 题</span>
               </div>
             </div>
-            <div class="sub-foot"><span>刷题 · 讲解 · 模拟考 · Muse 制作</span><span class="enter">进入刷题 →</span></div>
-          </a>
 
-          <a class="subject language" href="./language/" aria-label="进入日常语言成长中心">
-            <div class="sub-top">
-              <div class="sub-mark" aria-hidden="true">言</div>
-              <span class="sub-status">已开放</span>
-            </div>
-            <div class="sub-kicker">DAILY LANGUAGE LAB</div>
-            <h2>日常语言成长中心</h2>
-            <p class="sub-desc">从生活场景学英语和日语，再练中文口头表达：点咖啡、便利店、问路、接话聊天。课程、练习、收藏和学习记录都在，AI 对话练习在 Muse 空间里。</p>
+          </a>
+<a class="subject language" href="./language/" aria-label="进入日常语言成长中心">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h14v12H9l-5 4v-4H3zM8 9h4M21 8v12l-3-2h-5"/></svg></i><span>↗</span></div><div class="sub-kicker">DAILY LANGUAGE LAB</div>
+            <h2>日常语言</h2>
+            <p>英语、日语情景练习与中文表达</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="language-bar"></i></div>
               <div class="sub-progress-text">
@@ -444,52 +93,56 @@
                 <span id="language-extra">收藏 0 句</span>
               </div>
             </div>
-            <div class="sub-foot"><span>英语 · 日语 · 中文表达</span><span class="enter">进入学习 →</span></div>
-          </a>
 
-        </div>
-      </section>
-
-      <section class="how" id="how" aria-labelledby="how-title">
-        <div class="how-head">
-          <div class="eyebrow">HOW IT WORKS</div>
-          <h2 id="how-title">每个人，学自己的。</h2>
-        </div>
-        <div class="how-grid">
-          <div class="how-item">
-            <b>01</b>
-            <h3>打开就学</h3>
-            <p>不用注册、不用登录。点开一门课，直接开始。</p>
-          </div>
-          <div class="how-item">
-            <b>02</b>
-            <h3>进度只存本机</h3>
-            <p>做题记录、错题本、学习进度都存在你自己的浏览器里，别人看不到。</p>
-          </div>
-          <div class="how-item">
-            <b>03</b>
-            <h3>共享的是链接</h3>
-            <p>把这一页发给同学，大家各自打开、各自记录，互不影响。</p>
-          </div>
-        </div>
-        <div class="share-bar">
-          <div>
-            <b>把这个站发给同学</b>
-            <span>复制链接，粘贴到微信 / QQ 就行。</span>
-          </div>
-          <button type="button" class="btn btn-dark" data-share>复制本页链接</button>
-        </div>
-        <p class="fine-print">换手机、换浏览器或清理浏览器数据前，记得在课程页面里导出记录。各门课在同一台设备上的进度互相独立。</p>
-      </section>
-    </div>
-  </main>
-
-  <footer class="wrap foot">
-    <span>学习站 · 一起学习 · v1.0</span>
-    <span>课程内容来自各自的复习资料；自编题不是老师题库，考试以本班教材和老师课件为准。</span>
-  </footer>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+          </a></div>
+<footer><details><summary>学习进度保存在哪里？</summary>未登录时，进度保存在当前浏览器。登录后可同步课程记录。换设备前请确认同步成功，重要记录建议先导出备份。最近打开的课程仅在本机记录。</details><span>学习站　/　STUDY HUB</span></footer></main>
+<script>
+(()=>{
+const chapters=[[0,1,"抗菌药物：从耐药机制到青霉素过敏","耐药机制 · 青霉素 · 头孢 · 其他β-内酰胺 · 过敏防治","PPT 第 4–9 页"],[0,2,"激素与降糖：糖皮质激素、甲状腺、胰岛素与口服药","糖皮质激素 · 甲状腺 · 胰岛素 · 口服降糖药","PPT 第 10–17 页"],[0,3,"心血管：降压五类、心绞痛与强心苷","降压五类 · ACEI vs ARB · 心绞痛 · 硝酸酯 · 强心苷","PPT 第 18–23 页"],[0,4,"药动学：ADME、首过效应与五个参数","ADME · 首过效应 · 蛋白结合 · 肝药酶 · 参数","PPT 第 24–29 页"],[0,5,"药效学：量效关系、效能效价与受体拮抗","量效关系 · 效能/效价 · ED50/LD50 · ADR · 受体拮抗","PPT 第 30–34 页"],[0,6,"传出神经：胆碱能、有机磷中毒与肾上腺素能","胆碱能 · 有机磷中毒 · 肾上腺素能 · 阻断药","PPT 第 35–39 页"],[0,7,"中枢与镇痛：镇静催眠、氯丙嗪与吗啡","BZD vs 巴比妥 · 氯丙嗪 · 吗啡","PPT 第 40–42 页"],[0,8,"附录：复习地图 · 录音索引","7 组地图 · 录音时间索引 · 转写边界","PPT 第 2、45 页"],[1,1,"细胞和组织的适应与损伤","适应 · 变性 · 坏死 · 凋亡","PPT 第 4–5 页"],[1,2,"损伤的修复","再生 · 肉芽组织 · 创伤愈合","PPT 第 6–7 页"],[1,3,"局部血液循环障碍","淤血 · 血栓 · 栓塞 · 梗死","PPT 第 8–10 页"],[1,4,"炎症","基本病变 · 分类 · 肉芽肿性炎","PPT 第 11–13 页"],[1,5,"肿瘤","异型性 · 分级分期 · 良恶性 · 转移","PPT 第 14–17 页"],[1,6,"心血管系统疾病","动脉粥样硬化 · 心梗 · 高血压 · 风湿","PPT 第 18–22 页"],[1,7,"呼吸系统疾病","两大肺炎 · 慢阻肺 · 肺癌","PPT 第 23–24 页"],[1,8,"消化系统疾病","胃炎 · 溃疡 · 肝炎 · 肝硬化","PPT 第 25–27 页"],[1,9,"淋巴造血系统疾病","反应性增生 · 霍奇金 · 非霍奇金","PPT 第 28–30 页"],[1,10,"泌尿系统疾病","肾小球肾炎 · 肾盂肾炎","PPT 第 31–32 页"],[1,11,"生殖系统疾病","宫颈 · 宫体 · 滋养层细胞疾病","PPT 第 33–35 页"],[1,12,"神经系统疾病","基本病变 · 乙脑流脑 · 帕金森/阿尔茨海默","PPT 第 36–38 页"],[2,1,"发热与热型","测温 · 分度 · 六种热型","PPT 第 5–7 页"],[2,2,"皮肤黏膜出血","血小板/血管 vs 凝血因素","PPT 第 8 页"],[2,3,"水肿","心源 · 肾源 · 肝源 · 两条压力线一条白蛋白线","PPT 第 9–10 页"],[2,4,"呼吸困难与突发急症","七类呼吸 · 突发胸痛四急症","PPT 第 11–12 页"],[2,5,"上消化道出血与腹痛","出血量阈值 · 餐前餐后 · 放射方向","PPT 第 13–14 页"],[2,6,"黄疸与慢性肝病","三类黄疸 · 常见病因 · 慢性肝病两条线","PPT 第 15–17 页"],[2,7,"眩晕与意识障碍","周围 vs 中枢 · 四级唤醒反应","PPT 第 18–19 页"],[2,8,"心力衰竭","左心衰 · 右心衰 · 体循环淤血四动作","PPT 第 20–22 页"],[2,9,"一般检查","基本方法 · 体位 · 皮肤 · 甲状腺 · 气管 · 血压","PPT 第 23–30 页"],[2,10,"呼吸系统查体","视触叩听 · 实变/积液/气胸","PPT 第 31–37 页"],[2,11,"循环系统查体","心尖 · 瓣膜区 · 心音 · 杂音 · 脉搏","PPT 第 38–44 页"],[2,12,"腹部检查","视触叩听 · 腹水 · 门脉高压 · 胰腺炎","PPT 第 45–52 页"],[2,13,"临床沟通与人文","检查前 · 中 · 后","PPT 第 53 页"]];
+const $=s=>document.querySelector(s),cards=[...document.querySelectorAll('.subject')],box=$('#results'),input=$('input');
+const name=i=>cards[i].querySelector('h2').textContent;
+const url=i=>cards[i].getAttribute('href').replace(/index\.html$/,'')+'index.html';
+function resume(){
+let i;try{i=JSON.parse(localStorage.getItem('hub.recent'))}catch{}
+if(!Number.isInteger(i)||!cards[i])return;
+$('#tag').textContent='STUDY HUB　 /　 最近打开';
+$('#headline').textContent=name(i);
+$('#summary').textContent=cards[i].querySelector('p').textContent;
+const [a,b]=$('#actions').children;
+a.href=url(i)+(i<3?'#/learn':'');a.textContent=i<3?'继续精讲　→':'进入课程　→';
+b.href=url(i)+(i<3?'#/quiz':'');b.textContent='自测练习';b.hidden=i>=3;
+}
+document.addEventListener('click',e=>{
+const a=e.target.closest('a');if(!a)return;
+const i=cards.findIndex(c=>a.pathname.startsWith(c.pathname.replace(/index\.html$/,'')));
+if(i>=0)try{localStorage.setItem('hub.recent',i)}catch{}
+});
+window.addEventListener('pageshow',resume);
+function search(){
+const q=input.value.trim().toLowerCase();box.replaceChildren();
+cards.forEach(c=>c.hidden=!!q&&!c.textContent.toLowerCase().includes(q));
+if(!q)return;
+for(const [i,n,title,sub,pages] of chapters){
+if(![name(i),title,sub,pages].join(' ').toLowerCase().includes(q))continue;
+const a=document.createElement('a');a.href=url(i)+'#/learn?ch='+n;
+const small=document.createElement('small');small.textContent=name(i)+'　·　第 '+n+' 章　'+(pages||'');
+a.append(small,title+'　→');box.append(a);
+}
+if(!box.childElementCount&&cards.every(c=>c.hidden))box.textContent='未找到匹配项。试试“抗菌”“肝炎”或“青霉素”。';
+}
+input.oninput=search;
+document.addEventListener('keydown',e=>{
+if($('input:focus:not([type=search]),textarea:focus')||e.ctrlKey||e.metaKey||e.altKey)return;
+if(e.key==='/'&&document.activeElement!==input){e.preventDefault();input.focus()}
+if(document.activeElement===input){
+if(e.key==='Escape'){input.value='';search();input.blur()}
+if(e.key==='Enter'&&!e.isComposing)(box.querySelector('a')||cards.find(c=>!c.hidden))?.click()
+}
+});
+window.addEventListener('pageshow',()=>setTimeout(search,0));
+})();
+</script>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
     (function () {
@@ -579,7 +232,8 @@
         setBar('jineng-bar', percent(jDone, JINENG_TOTAL));
 
         var yl = read(YAOLI_KEY);
-        if (yl) {
+        if (yl || !read(YAOLI_OLD_KEY)) {
+          yl = yl || {};
           var ylDone = 0, ylYati = 0;
           Object.keys(yl.records || {}).forEach(function (id) {
             if (id.indexOf('ppt-') === 0) ylDone++;
@@ -673,7 +327,7 @@
       document.addEventListener('visibilitychange', function () { if (!document.hidden) paint(); });
     })();
   </script>
-  <script src="update-check.js?v=1.2.5" data-version="1.2.5" data-version-url="version.json"></script>
-  <script src="cloud-sync.js?v=1.2.5"></script>
+  <script src="update-check.js?v=1.3.0" data-version="1.3.0" data-version-url="version.json"></script>
+  <script src="cloud-sync.js?v=1.3.0"></script>
 </body>
 </html>

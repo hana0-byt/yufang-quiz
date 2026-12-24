@@ -216,7 +216,7 @@
     pillEl.className = 'cs-pill'; pillEl.id = 'cloud-sync-pill';
     pillEl.innerHTML = '<span class="cs-dot"></span><span class="cs-txt"></span>';
     pillEl.onclick = function(){ auth() ? userModal() : authModal('login'); };
-    document.body.appendChild(pillEl);
+    (document.getElementById('hub-account') || (window.StudyRoom && document.querySelector('.topbar-inner')) || document.body).appendChild(pillEl);
     setPill(auth() ? 'ok' : '');
     return pillEl;
   }

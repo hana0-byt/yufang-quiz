@@ -1,0 +1,37 @@
+@media screen{
+body[data-course]{--radius:17px;--shadow:0 4px 14px #18382e08;--shadow-hover:0 10px 24px #163b3214}
+body[data-course=yaoli]{--brand:#087364;--brand-2:#0e574e;--brand-soft:#def4ed;--hero-1:#103e3b;--hero-2:#13574f;--hero-3:#25776e}
+html[data-theme=dark] body[data-course=yaoli]{--brand:#80ddc5;--brand-soft:#143c38;--brand-2:#b7f4e1}
+body[data-course] .hero{border-radius:22px;box-shadow:0 8px 24px #143c3412}
+body:is([data-course=yaoli],[data-course=pathology],[data-course=zhenduan]) .hero{background:url(strand.svg) right -10px center/37% auto no-repeat,linear-gradient(112deg,var(--hero-1),var(--hero-3));color:#fff}
+[data-course] .hero h1{font-family:inherit;letter-spacing:.02em}
+[data-course] .hero-actions .btn{border-radius:12px}
+[data-course] :is(.chapter,.progress-card,.quick-card,.todo-bar){box-shadow:var(--shadow);border-radius:16px}
+[data-course] :is(.yati-banner,.yati-head){background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--brand);box-shadow:var(--shadow);color:var(--ink);padding:19px 22px}
+[data-course] :is(.yati-banner,.yati-head) h2,[data-course] .yati-head h1{font-size:21px;color:var(--ink)}
+[data-course] :is(.yati-banner,.yati-head) p{color:var(--muted);font-size:14px;font-weight:400;line-height:1.75}
+[data-course] .yati-banner .yb-tag,[data-course] .yati-banner .yb-go{background:none;padding:0;color:var(--brand);letter-spacing:.04em}
+[data-course] .yati-banner:hover{border-color:var(--brand)}
+[data-course] .yati-jump button:is(.hot,button),[data-course] .btn.yati-btn{background:var(--brand);color:var(--brand-ink);border:0;box-shadow:none;border-radius:14px}
+[data-course] .yati-jump button:not(.hot){background:var(--brand-soft);color:var(--brand)}
+[data-course] .nav .yati-dot{background:var(--brand);color:var(--brand-ink)}
+[data-course] .nav .yati-nav{color:var(--brand)!important}
+[data-course] .tabbar a.yati-tab{color:var(--brand)}
+[data-course] :focus-visible{outline:3px solid #549eec;outline-offset:3px}
+[data-course] .hero-chips{max-width:69%}
+[data-course] .hero-sub{max-width:65%}
+[data-course] .ch-tabs{scrollbar-width:thin}
+[data-course] :is(.chapter,.ch-tabs a,.option,.btn,.icon-btn):active{transform:scale(.985)}
+@media(max-width:760px){
+body:is([data-course=yaoli],[data-course=pathology],[data-course=zhenduan]) .hero{background-size:0,cover}
+[data-course] .hero-chips,[data-course] .hero-sub{max-width:none}
+[data-course] .hero-actions .btn{flex:auto;padding-inline:12px;font-size:14px;min-height:44px}
+[data-course] .hero h1{font-size:26px}
+[data-course] .hero-chips{gap:6px}
+[data-course] .hero-chip{font-size:12px}
+[data-course] .yati-banner{padding:16px}
+}
+@media(prefers-color-scheme:light){html:not([data-theme=dark]) body[data-course=yaoli]{--bg:#f4f8f6;--surface:#fff;--surface-2:#f4f8f7;--ink:#193432;--muted:#57716d;--line:#dbe8e4;--chip:#e9f2ef}}
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) body[data-course=yaoli]{--brand:#80ddc5;--brand-soft:#143c38;--brand-2:#b7f4e1}}
+@media(prefers-reduced-motion:reduce){body[data-course] *{transition:none!important;animation:none!important;transform:none}}
+}

@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'patho-review-v1';
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.5';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -758,104 +758,6 @@
 
   // ---------- 首页 ----------
   function viewHome() {
-    var roll = quizRollup();
-    var w = wrongInfo();
-    var rec = reciteStats(null);
-    var visited = visitedCount();
-    var today = todayTotal();
-    var sess = state.session;
-    var unseen = unseenIds().length;
-    var donePct = roll.total ? Math.round(roll.done / roll.total * 100) : 0;
-
-    var hero = '<section class="hero">' +
-      '<div class="hero-eyebrow">PATHOLOGY · FINAL REVIEW</div>' +
-      '<h1>病理学 · 期末冲刺</h1>' +
-      '<p class="hero-sub">12 章、40 页 PPT 的核心考点，按『先精讲 → 再对比 → 背诵 → 自测』排好了。背诵卡把章节知识点、对比表和回忆卡放在一起，先自己说再翻面。</p>' +
-      '<div class="hero-chips">' +
-        '<span class="hero-chip"><b>' + visited + '</b>/' + CHAPTERS.length + ' 章已看过</span>' +
-        '<span class="hero-chip">自测 <b>' + roll.done + '</b>/' + roll.total + '</span>' +
-        '<span class="hero-chip">背诵 <b>' + rec.known + '</b>/' + rec.total + '</span>' +
-        '<span class="hero-chip">正确率 <b>' + (roll.done ? roll.acc : '—') + '</b>' + (roll.done ? '%' : '') + '</span>' +
-        '<span class="hero-chip">今日 <b>' + today + '</b></span>' +
-      '</div>' +
-      '<div class="hero-actions">' +
-        '<a class="btn btn-white" href="#/recite">' + icon('book') + '开始背诵</a>' +
-        (sess
-          ? '<button type="button" class="btn btn-outline" data-act="resume">' + icon('play') + '继续上次：' + esc(sess.title) + '</button>'
-          : '<button type="button" class="btn btn-outline" data-act="start-all">' + icon('play') + '全部随机自测</button>') +
-      '</div>' +
-    '</section>';
-
-    var resume = '';
-    if (sess && sess.ids && sess.ids.length) {
-      resume = '<button type="button" class="todo-bar" data-act="resume">' +
-        '<span class="tb-icon">' + icon('play') + '</span>' +
-        '<span class="tb-main"><b>继续上次：' + esc(sess.title) + (sess.study ? ' · 背题' : '') + '</b>' +
-        '<span>第 ' + (sess.idx + 1) + ' / ' + sess.ids.length + ' 题' + (sess.study ? ' · 看答案模式' : '') + '</span></span>' +
-        '<span class="chev">' + icon('right') + '</span></button>';
-    }
-    var reciteBar = '';
-    var rsess = state.recite.session;
-    if (rsess && !rsess.finished && rsess.ids && rsess.ids.length) {
-      reciteBar = '<a class="todo-bar" href="#/recite">' +
-        '<span class="tb-icon">' + icon('cards') + '</span>' +
-        '<span class="tb-main"><b>继续背诵：' + esc(rsess.title) + '</b>' +
-        '<span>第 ' + (rsess.pos + 1) + ' / ' + rsess.ids.length + ' 张 · 第 ' + (rsess.round || 1) + ' 轮</span></span>' +
-        '<span class="chev">' + icon('right') + '</span></a>';
-    }
-
-    var progress = '<div class="progress-card">' +
-      '<div class="stats-row">' +
-        '<div class="stat"><b>' + roll.done + '</b><span>已做</span></div>' +
-        '<div class="stat"><b>' + roll.good + '</b><span>做对</span></div>' +
-        '<div class="stat"><b>' + w.book + '</b><span>错题本</span></div>' +
-        '<div class="stat"><b>' + rec.known + '</b><span>背诵已记</span></div>' +
-      '</div>' +
-      '<div class="bar"><i style="width:' + donePct + '%"></i></div>' +
-      '<div class="bar-label">' + (roll.done === 0 ? '还没开始，先看一章精讲或直接来一组自测吧' : '自测进度 ' + donePct + '% · 正确率 ' + roll.acc + '%') + '</div>' +
-      '<div class="bar-label">错题 ' + w.wrong + ' · 待巩固 ' + w.consolidating + '（连对 2 次移出）· 已掌握 ' + w.mastered + ' · 未做 ' + unseen + ' · 背诵卡 ' + rec.known + '/' + rec.total + '</div>' +
-    '</div>';
-
-    var quick = '<div class="section-title"><h2>怎么复习</h2><span>按老师的『对比 + 关键词』来</span></div>' +
-      '<div class="quick-grid">' +
-        '<a class="quick-card" href="#/recite">' +
-          '<span class="qc-icon">' + icon('book') + '</span><b>背诵模式</b><small>知识点 · 对比表 · 问答卡，' + rec.total + ' 张 · 已记住 ' + rec.known + ' 张</small></a>' +
-        '<a class="quick-card" href="#/compare">' +
-          '<span class="qc-icon">' + icon('compare') + '</span><b>对比速记</b><small>' + COMPARE.length + ' 组易混对比，成对记</small></a>' +
-        '<a class="quick-card" href="#/quick">' +
-          '<span class="qc-icon">' + icon('bolt') + '</span><b>考前速查</b><small>老师划的 12 条 + 收尾八问</small></a>' +
-        '<a class="quick-card" href="#/quiz">' +
-          '<span class="qc-icon">' + icon('clipboard') + '</span><b>自测刷题</b><small>按章或随机 · 答完立即判分看解析</small></a>' +
-        '<a class="quick-card" href="#/wrong">' +
-          '<span class="qc-icon">' + icon('target') + '</span><b>错题本</b><small>' + w.book + ' 题待巩固 · 连对 2 次移出</small></a>' +
-        '<a class="quick-card" href="#/report">' +
-          '<span class="qc-icon">' + icon('chart') + '</span><b>学习报告</b><small>各章正确率 · 最薄弱章节 · 近 7 天</small></a>' +
-      '</div>';
-
-    var chapterList = '<div class="section-title" id="chapters"><h2>十二章 · 按章复习</h2><span>' + CHAPTERS.length + ' 章 · ' + QUIZ.length + ' 道自测题 · ' + RECITE.length + ' 张背诵卡</span></div>' +
-      '<div class="chapter-list">' + CHAPTERS.map(function (ch) {
-        var st = chapterStats(ch.i), rs = reciteStats(ch.i), pct = st.total ? Math.round(st.done / st.total * 100) : 0;
-        var meta = '自测 ' + st.done + '/' + st.total + (st.done ? ' · 正确率 ' + st.acc + '%' : '') +
-          ' · 背诵 ' + rs.known + '/' + rs.total + (state.visited[ch.i] ? ' · 已看过' : '');
-        return '<div class="chapter-wrap">' +
-          '<a class="chapter" href="#/learn?ch=' + ch.i + '">' +
-            '<span class="ch-num">' + pad2(ch.i) + '</span>' +
-            '<span class="ch-main">' +
-              '<span class="ch-name">' + esc(ch.title) + '</span>' +
-              '<span class="ch-sub">' + esc(ch.sub) + '</span>' +
-              '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>' +
-              '<span class="ch-meta">' + esc(meta) + '</span>' +
-            '</span>' +
-            '<span class="ch-chev">' + icon('right') + '</span>' +
-          '</a>' +
-          '<div class="chapter-actions">' +
-            '<button type="button" class="chap-btn" data-act="start-chapter-quiz" data-ch="' + ch.i + '">自测 ' + st.total + ' 题</button>' +
-            '<button type="button" class="chap-btn" data-act="recite-ch" data-ch="' + ch.i + '">背诵 ' + rs.total + ' 张</button>' +
-            '<button type="button" class="chap-btn" data-act="start-chapter-study" data-ch="' + ch.i + '">背选择题</button>' +
-          '</div>' +
-        '</div>';
-      }).join('') + '</div>';
-
     var backup = '<div class="panel home-backup">' +
       '<h2>数据备份</h2>' +
       '<p>做题、错题本、背诵记录和看过的章节都存在这台设备的浏览器里。换浏览器或清数据前，导出一份记录文件，之后导入就能恢复。</p>' +
@@ -866,7 +768,11 @@
     '</div>' +
     '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>';
 
-    return hero + '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押题6 · 简答74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' + reciteBar + resume + progress + quick + chapterList + backup +
+
+    return StudyRoom.home({chapters:CHAPTERS,state,esc,stats:chapterStats,cards:reciteStats,
+      roll:quizRollup(),wrong:wrongIds().map(id=>byId.get(id).ch),days:last7(),
+      chapter:learnDefaultChapter(),compares:COMPARE.length}) +
+      '<details class="manage"><summary>学习记录与备份</summary>'+backup+'</details>' +
       '<p class="home-foot">据《病理学期末复习-考点精讲-复核修订版》PPT 40 页整理 · 自测题为自编，不是老师题库/原题 · 以本班教材和老师课件为最终依据 · v' + VERSION + '</p>';
   }
 
@@ -964,7 +870,7 @@
     var actions = '<div class="quiz-actions">' +
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
       '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 不含拓展）</button>' +
-      '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>🎯 病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押题6 · 简答74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' +
+      '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · NEW</span><h2>病理押题专区</h2><p>200 单选 · 共用题干 20 · 简答押题6 · 简答74 · 模拟病例 9 —— 简答/病例用《病理解剖学主观题》PDF，和 340 自测分开</p><span class="yb-go">进入押题 →</span></a>' +
       '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
@@ -1652,7 +1558,7 @@
   function shortYatiCards(list,label){return list.map(function(x,i){var q=(YATI.short||[])[x.n-1];if(!q)return '';return '<details class="kcard yati-card" style="border-color:#dc2626!important"><summary><b>'+label+(i+1)+' · 简答'+x.n+' · '+esc(q.title)+'</b><br><small>押题理由：'+esc(x.r)+'</small></summary><div style="white-space:pre-wrap;overflow-x:auto;padding:8px 0">'+esc(q.body)+'</div></details>';}).join('');}
   function viewYati() {
     var done = (YATI.quiz || []).filter(function (q) { return state.records[q.id]; }).length;
-    return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">🎯 押题专区 · 与340自测分开</span><h1>病理期末押题</h1>' +
+    return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">押题专区 · 与340自测分开</span><h1>病理期末押题</h1>' +
       '<p>选择题按老师平时作业风格从题库蒸馏，不保证原题重现；简答74+模拟病例9为PDF原题；另有简答押题区押6+次选6。考试：50选择（30普通+20共用题干）、6简答、2病例。押题进度与340自测分开计，错题照常记录。</p></div>' +
       '<div class="yati-jump">' +
       '<button type="button" class="hot" data-act="yati-jump" data-to="yati-short-yati" style="grid-column:1/-1">🔥 简答押题6+次选6<small>从74题押最可能考的 · 点这里直达</small></button>' +
@@ -1712,6 +1618,7 @@
     APP.innerHTML = html;
     setActiveNav(route.path);
     afterRender(route);
+    StudyRoom.mount(APP,route.path,state);
   }
   function afterRender(route) {
     if (route.path === '/search') {
