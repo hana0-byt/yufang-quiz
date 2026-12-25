@@ -14,7 +14,7 @@
   function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
   var undoStack = {}; // qid -> [strokes snapshot]
 
-  function draw(ctx, strokes, W) {
+  function draw(ctx, strokes, W, H) {
     strokes.forEach(function (st) {
       var p = st.p; if (!p || p.length < 2) return;
       ctx.save();
@@ -23,10 +23,10 @@
       ctx.lineWidth = st.t === 'hi' ? st.w * 3 : st.w;
       ctx.globalAlpha = st.t === 'hi' ? 0.32 : 1;
       if (p.length === 2) {
-        ctx.beginPath(); ctx.arc(p[0] * W, p[1] * W, Math.max(0.8, ctx.lineWidth / 2), 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(p[0] * W, p[1] * H, Math.max(0.8, ctx.lineWidth / 2), 0, Math.PI * 2); ctx.fill();
       } else {
-        ctx.beginPath(); ctx.moveTo(p[0] * W, p[1] * W);
-        for (var i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * W, p[i + 1] * W);
+        ctx.beginPath(); ctx.moveTo(p[0] * W, p[1] * H);
+        for (var i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * W, p[i + 1] * H);
         ctx.stroke();
       }
       ctx.restore();
@@ -91,7 +91,7 @@
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      draw(ctx, strokes(), W);
+      draw(ctx, strokes(), W, H);
     }
     function refreshBar() {
       bar.querySelectorAll('[data-tool]').forEach(function (b) { b.classList.toggle('on', settings.tool === b.dataset.tool); });
@@ -136,7 +136,7 @@
     var drawing = null, erasing = false;
     function point(e) {
       var r = canvas.getBoundingClientRect();
-      return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.width];
+      return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
     }
     function pushUndo() {
       var stack = undoStack[qid] || (undoStack[qid] = []);
@@ -172,7 +172,7 @@
         if (Math.hypot(pt[0] - p[p.length - 2], pt[1] - p[p.length - 1]) > 0.002) {
           p.push(pt[0], pt[1]);
           redraw();
-          draw(ctx, [drawing], canvas.getBoundingClientRect().width);
+          draw(ctx, [drawing], canvas.getBoundingClientRect().width, canvas.getBoundingClientRect().height);
         }
       }
     });
