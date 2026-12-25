@@ -5,6 +5,7 @@
   var course = (document.body && document.body.dataset.course) || location.pathname.split('/').filter(Boolean).pop() || 'quiz';
   var KEY = 'study-anno-' + course;
   var SET_KEY = 'study-anno-settings';
+  var POS_KEY = 'study-anno-position-' + course;
   var COLORS = ['#c0392b', '#1d4ed8', '#111827', '#15803d', '#d97706'];
   var SIZES = [2, 4, 8];
   var settings = { tool: 'pen', color: COLORS[0], size: 1 };
@@ -38,11 +39,11 @@
     var t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
-  function hit(st, pt, W) {
-    var p = st.p, px = pt[0] * W, py = pt[1] * W, th = Math.max(10, st.w + 6);
-    if (p.length === 2) return Math.hypot(px - p[0] * W, py - p[1] * W) <= th;
+  function hit(st, pt, W, H) {
+    var p = st.p, px = pt[0] * W, py = pt[1] * H, th = Math.max(10, st.w + 6);
+    if (p.length === 2) return Math.hypot(px - p[0] * W, py - p[1] * H) <= th;
     for (var i = 2; i < p.length; i += 2) {
-      if (segDist(px, py, p[i - 2] * W, p[i - 1] * W, p[i] * W, p[i + 1] * W) <= th) return true;
+      if (segDist(px, py, p[i - 2] * W, p[i - 1] * H, p[i] * W, p[i + 1] * H) <= th) return true;
     }
     return false;
   }
@@ -80,6 +81,68 @@
       '</div>';
     card.appendChild(bar);
 
+    // 工具栏是可拖动的浮动控件，位置按课程记住，避免遮住题干时只能忍着。
+    bar.style.position = 'fixed';
+    bar.style.right = 'auto';
+    bar.style.bottom = 'auto';
+    var drag = null, suppressToggleClick = false;
+    function readBarPosition() {
+      try {
+        var p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+        if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return p;
+      } catch (e) {}
+      return { x: Math.max(12, window.innerWidth - 76), y: Math.max(92, Math.round(window.innerHeight * 0.42)) };
+    }
+    function placeBar(x, y) {
+      var maxX = Math.max(8, window.innerWidth - bar.offsetWidth - 8);
+      var maxY = Math.max(8, window.innerHeight - bar.offsetHeight - 8);
+      var nx = Math.max(8, Math.min(maxX, x));
+      var ny = Math.max(8, Math.min(maxY, y));
+      bar.style.left = Math.round(nx) + 'px';
+      bar.style.top = Math.round(ny) + 'px';
+      return { x: nx, y: ny };
+    }
+    function rememberBar() {
+      var r = bar.getBoundingClientRect();
+      var p = placeBar(r.left, r.top);
+      try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch (e) {}
+    }
+    function finishDrag(e) {
+      if (!drag) return;
+      if (e && e.pointerId !== drag.id) return;
+      suppressToggleClick = drag.moved;
+      if (drag.moved) rememberBar();
+      try { bar.querySelector('.anno-toggle').releasePointerCapture(drag.id); } catch (err) {}
+      drag = null;
+    }
+    var toggle = bar.querySelector('.anno-toggle');
+    toggle.title = '点击打开，拖动调整位置';
+    toggle.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      var r = bar.getBoundingClientRect();
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, moved: false };
+      try { toggle.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    toggle.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      placeBar(drag.x + dx, drag.y + dy);
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    toggle.addEventListener('pointerup', finishDrag);
+    toggle.addEventListener('pointercancel', finishDrag);
+    toggle.addEventListener('click', function (e) {
+      if (!suppressToggleClick) return;
+      suppressToggleClick = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+
     var ctx = canvas.getContext('2d');
     function strokes() { var d = load(); return Array.isArray(d[qid]) ? d[qid] : []; }
     function redraw() {
@@ -105,6 +168,11 @@
       bar.querySelector('.anno-toggle').setAttribute('aria-expanded', String(open));
       if (open) { try { var sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) {} }
       refreshBar(); redraw();
+      requestAnimationFrame(function () {
+        var r = bar.getBoundingClientRect();
+        var p = placeBar(r.left, r.top);
+        try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch (e) {}
+      });
     }
     bar.addEventListener('click', function (e) {
       var b = e.target.closest('[data-anno]'); if (!b) return;
@@ -150,8 +218,8 @@
       pushUndo();
       if (settings.tool === 'eraser') {
         erasing = true;
-        var W = canvas.getBoundingClientRect().width, pt = point(e);
-        var d = load(); var arr = (d[qid] || []).filter(function (st) { return !hit(st, pt, W); });
+        var rr = canvas.getBoundingClientRect(), W = rr.width, H = rr.height, pt = point(e);
+        var d = load(); var arr = (d[qid] || []).filter(function (st) { return !hit(st, pt, W, H); });
         if (arr.length) d[qid] = arr; else delete d[qid];
         saveAll(d); redraw();
       } else {
@@ -163,8 +231,8 @@
       e.preventDefault();
       var pt = point(e);
       if (erasing) {
-        var W = canvas.getBoundingClientRect().width;
-        var d = load(); var arr = (d[qid] || []).filter(function (st) { return !hit(st, pt, W); });
+        var rr = canvas.getBoundingClientRect(), W = rr.width, H = rr.height;
+        var d = load(); var arr = (d[qid] || []).filter(function (st) { return !hit(st, pt, W, H); });
         if (arr.length) d[qid] = arr; else delete d[qid];
         saveAll(d); redraw();
       } else if (drawing) {
@@ -172,7 +240,8 @@
         if (Math.hypot(pt[0] - p[p.length - 2], pt[1] - p[p.length - 1]) > 0.002) {
           p.push(pt[0], pt[1]);
           redraw();
-          draw(ctx, [drawing], canvas.getBoundingClientRect().width, canvas.getBoundingClientRect().height);
+          var rr = canvas.getBoundingClientRect();
+          draw(ctx, [drawing], rr.width, rr.height);
         }
       }
     });
@@ -191,7 +260,12 @@
 
     if (window.ResizeObserver) new ResizeObserver(redraw).observe(card);
     window.addEventListener('resize', redraw);
-    refreshBar(); redraw();
+    refreshBar();
+    requestAnimationFrame(function () {
+      var p = readBarPosition();
+      placeBar(p.x, p.y);
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: parseFloat(bar.style.left), y: parseFloat(bar.style.top) })); } catch (e) {}
+    });
     // 讲解展开/收起改变卡高时重绘
     card.addEventListener('toggle', redraw, true);
   }
