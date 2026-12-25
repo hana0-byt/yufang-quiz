@@ -62,3 +62,71 @@
 @media(prefers-color-scheme:dark){
   .anno-side{background:rgba(38,34,30,.94);border-color:rgba(255,255,255,.18)}
 }
+
+
+/* v4 紧凑边缘工具栏 */
+.anno-side.collapsed{
+  right:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  overflow:visible;
+}
+.anno-side.collapsed .anno-toggle{
+  min-width:44px;
+  min-height:44px;
+  padding:6px 7px;
+  border-radius:14px 0 0 14px;
+  box-shadow:0 5px 14px -8px var(--brand,#0e7c74);
+}
+.anno-side:not(.collapsed){
+  right:auto;
+  padding:5px;
+  gap:3px;
+  max-width:92px;
+  border-radius:13px 0 0 13px;
+}
+.anno-side:not(.collapsed) .anno-tools{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:3px;
+}
+.anno-side:not(.collapsed) .anno-tools > [data-anno="done"],
+.anno-side:not(.collapsed) .anno-tools > .anno-colors,
+.anno-side:not(.collapsed) .anno-tools > .anno-sizes{
+  grid-column:1 / -1;
+}
+.anno-side:not(.collapsed) .anno-tools > button{
+  min-width:0;
+  min-height:32px;
+  padding:5px 3px;
+  font-size:11px;
+}
+.anno-side:not(.collapsed) .anno-colors{
+  display:flex;
+  justify-content:center;
+  gap:3px;
+  padding:2px 0;
+}
+.anno-side:not(.collapsed) .anno-colors button{
+  width:17px;
+  height:17px;
+  min-height:17px;
+}
+.anno-side:not(.collapsed) .anno-sizes{
+  flex-direction:row;
+  justify-content:center;
+  gap:3px;
+}
+.anno-side:not(.collapsed) .anno-sizes button{
+  min-height:27px;
+  padding:4px 5px;
+}
+.anno-side:not(.collapsed) .anno-sizes i{width:17px}
+@media(max-width:680px){
+  .anno-side.collapsed{right:0}
+  .anno-side.collapsed .anno-toggle{min-width:40px;min-height:42px}
+  .anno-side:not(.collapsed){max-width:88px;padding:4px}
+  .anno-side:not(.collapsed) .anno-tools > button{min-height:30px;font-size:10px}
+}
