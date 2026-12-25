@@ -21,3 +21,16 @@
   .anno-side button{color:#f0e8dc}
   .anno-side button:hover{background:rgba(255,255,255,.10)}
 }
+
+
+/* v2 touch-friendly floating annotation control */
+.anno-side{right:10px;top:62px;max-height:calc(100% - 72px);overflow:auto;scrollbar-width:thin}
+.anno-side.collapsed{padding:5px;background:color-mix(in srgb,var(--surface,#fff) 94%,transparent);border-color:color-mix(in srgb,var(--brand,#0e7c74) 30%,var(--line,#dbe6e2))}
+.anno-side.collapsed .anno-toggle{background:var(--brand,#0e7c74);color:var(--brand-ink,#fff);box-shadow:0 6px 16px -8px var(--brand,#0e7c74)}
+.anno-side.collapsed .anno-toggle:hover{background:var(--brand-2,#0a625c);color:var(--brand-ink,#fff)}
+.anno-side:not(.collapsed){max-height:calc(100% - 20px)}
+@media(max-width:680px){
+  .anno-side{right:6px;top:50px}
+  .anno-side button{min-width:42px;min-height:40px;padding:7px 6px}
+  .anno-side.collapsed .anno-toggle{min-width:52px;min-height:50px}
+}
