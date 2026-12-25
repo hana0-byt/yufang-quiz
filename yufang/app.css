@@ -853,3 +853,10 @@ body[data-view="exam"] .app > * { animation: fadein .18s var(--ease-out); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* 批注工具栏：右侧竖排悬浮（可折叠：点批注/完成开关） */
+.anno-bar{left:auto;right:8px;bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;max-height:calc(100vh - 24px);overflow-y:auto;overflow-x:hidden}
+.anno-bar .anno-group{flex-direction:column}
+.anno-bar .anno-sep{width:24px;height:1px;margin:2px 0}
+body[data-anno="on"] .app{padding-bottom:0}
+@media(max-width:640px){.anno-bar{flex-wrap:nowrap;width:auto;right:4px}.anno-bar button{width:36px;height:36px}}

@@ -1,6 +1,6 @@
 /* 学习站进度云同步：仅在自有服务器（/api/health 可用）时显示，GitHub Pages 上自动隐藏 */
 (function () {
-  var KEYS = ['yaoli-review-v1','yaoli-yati-v1','patho-review-v1','zhenduan-review-v1','yufang-quiz-v2','jineng-quiz-share-v1','daily-language-lab-v1'];
+  var KEYS = ['yaoli-review-v1','yaoli-yati-v1','patho-review-v1','zhenduan-review-v1','yufang-quiz-v2','jineng-quiz-share-v1','daily-language-lab-v1','study-anno-yaoli','study-anno-pathology','study-anno-zhenduan'];
   var TS_KEY = 'cloud-sync-ts-v1', AUTH_KEY = 'cloud-sync-auth-v1';
   function ls(k){ try{return localStorage.getItem(k)}catch(e){return null} }
   function set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }

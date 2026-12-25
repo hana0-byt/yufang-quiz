@@ -56,7 +56,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'zhenduan-review-v1';
-  var VERSION = '1.1.5';
+  var VERSION = '1.1.6';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -958,7 +958,7 @@
         '</div>' +
         '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '每题首次作答记分，选完直接判分，需要时点讲解看解析') + '</span>' +
       '</div>') +
-      '<article class="qcard">' +
+      '<article class="qcard" data-qid="' + q.id + '">' +
         '<div class="q-head">' +
           '<span class="q-tag">' + qType + '</span>' +
           '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + '</span>' +

@@ -1,0 +1,23 @@
+/* 刷题批注：右侧可折叠悬浮工具栏 */
+.anno-host{position:relative}
+.anno-layer{position:absolute;inset:0;z-index:5;width:100%;height:100%;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:inherit}
+.anno-layer.active{pointer-events:auto;cursor:crosshair}
+.anno-host.anno-active,.anno-host.anno-active *{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important}
+.anno-side{position:absolute;right:8px;top:56px;z-index:6;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;border:1px solid rgba(120,100,70,.35);border-radius:14px;background:rgba(255,253,248,.94);box-shadow:0 10px 28px -10px rgba(64,44,28,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.anno-side button{appearance:none;border:1px solid transparent;background:transparent;color:#3a332a;font:600 12px/1.2 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:7px 8px;border-radius:9px;cursor:pointer;min-width:44px;-webkit-tap-highlight-color:transparent}
+.anno-side button:hover{background:rgba(120,90,40,.10)}
+.anno-side button.on{background:#7a1f2b;color:#fff}
+.anno-toggle{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:15px}
+.anno-toggle span{font-size:11px}
+.anno-tools{display:flex;flex-direction:column;gap:4px}
+.anno-side.collapsed .anno-tools{display:none}
+.anno-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:2px}
+.anno-colors button{min-width:0;width:20px;height:20px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.anno-colors button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #7a1f2b;background:inherit}
+.anno-sizes{display:flex;flex-direction:column;gap:2px}
+.anno-sizes i{display:block;width:22px;margin:auto;border-radius:999px;background:currentColor}
+@media(prefers-color-scheme:dark){
+  .anno-side{background:rgba(38,34,30,.94);border-color:rgba(255,255,255,.18)}
+  .anno-side button{color:#f0e8dc}
+  .anno-side button:hover{background:rgba(255,255,255,.10)}
+}

@@ -58,7 +58,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.0.3';
+  var VERSION = '2.0.4';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -1042,7 +1042,7 @@
         '</div>' +
         '<span class="mode-hint">' + (study ? '直接显示答案，不记入做题记录' : '每题首次作答记分，选完直接判分，需要时点讲解看解析') + '</span>' +
       '</div>') +
-      '<article class="qcard">' +
+      '<article class="qcard" data-qid="' + q.id + '">' +
         '<div class="q-head">' +
           '<span class="q-tag">' + qType + '</span>' +
           (q.diff ? '<span class="q-tag diff">' + esc(DIFF_LABEL[q.diff] || q.diff) + '</span>' : '') +
