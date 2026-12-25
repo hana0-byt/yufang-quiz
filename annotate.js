@@ -5,7 +5,7 @@
   var course = (document.body && document.body.dataset.course) || location.pathname.split('/').filter(Boolean).pop() || 'quiz';
   var KEY = 'study-anno-' + course;
   var SET_KEY = 'study-anno-settings';
-  var POS_KEY = 'study-anno-position-' + course;
+  var POS_KEY = 'study-anno-position-v2-' + course;
   var COLORS = ['#c0392b', '#1d4ed8', '#111827', '#15803d', '#d97706'];
   var SIZES = [2, 4, 8];
   var settings = { tool: 'pen', color: COLORS[0], size: 1 };
@@ -91,7 +91,7 @@
         var p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
         if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return p;
       } catch (e) {}
-      return { x: Math.max(12, window.innerWidth - 76), y: Math.max(92, Math.round(window.innerHeight * 0.42)) };
+      return { x: Math.max(6, window.innerWidth - 52), y: Math.max(88, Math.round(window.innerHeight * 0.42)) };
     }
     function placeBar(x, y) {
       var maxX = Math.max(8, window.innerWidth - bar.offsetWidth - 8);
