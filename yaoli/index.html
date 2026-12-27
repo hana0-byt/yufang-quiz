@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f766e">
-  <meta name="description" content="药理学 期末冲刺：45 页 PPT 考点精讲拆成 7 组、21 张对比速记、215 张背诵卡、197 道 PPT 自编自测题，外加医考帮题库押题 240 题 + 简答 12、错题本和学习报告。">
+  <meta name="description" content="药理学 期末冲刺：45 页 PPT 考点精讲拆成 7 组、21 张对比速记、215 张背诵卡、197 道 PPT 自编自测题、240 道押题与 12 道简答；另有学习通里的题 418 道（24 组作业/测试），以及错题本和学习报告。">
   <title>药理学 · 期末冲刺</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="app.css?v=2.0.4">
+  <link rel="stylesheet" href="app.css?v=2.1.0">
   <style>
     /* 押题专区：金色区分，与药理青绿主题明显不同 */
     .yati-nav{color:#92400e!important;font-weight:800}
@@ -54,6 +54,7 @@
         <a href="#/learn" data-nav="learn">精讲</a>
         <a href="#/compare" data-nav="compare">对比</a>
         <a href="#/quiz" data-nav="quiz">自测</a>
+        <a href="#/xuexitong" data-nav="xxt" class="xxt-nav">学习通<span class="xxt-dot">418</span></a>
         <a href="#/yati" data-nav="yati" class="yati-nav">押题<span class="yati-dot">240</span></a>
         <a href="#/wrong" data-nav="wrong">错题本</a>
         <a href="#/report" data-nav="report">报告</a>
@@ -86,6 +87,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
       <span>自测</span>
     </a>
+    <a href="#/xuexitong" data-nav="xxt" class="xxt-tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>
+      <span>学习通</span>
+    </a>
     <a href="#/yati" data-nav="yati" class="yati-tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/></svg>
       <span>押题</span>
@@ -105,17 +110,18 @@
   <input type="file" id="import-file" accept=".json,application/json" hidden>
   <noscript><p class="noscript">这个页面需要启用 JavaScript 才能复习。</p></noscript>
 
-  <script src="data-chapters.js?v=2.0.4"></script>
-  <script src="data-comparisons.js?v=2.0.4"></script>
-  <script src="data-quiz.js?v=2.0.4"></script>
-  <script src="data-recall.js?v=2.0.4"></script>
-  <script src="data-quick.js?v=2.0.4"></script>
-  <script src="data-yati.js?v=2.0.4"></script>
+  <script src="data-chapters.js?v=2.1.0"></script>
+  <script src="data-comparisons.js?v=2.1.0"></script>
+  <script src="data-quiz.js?v=2.1.0"></script>
+  <script src="data-recall.js?v=2.1.0"></script>
+  <script src="data-quick.js?v=2.1.0"></script>
+  <script src="data-yati.js?v=2.1.0"></script>
+  <script src="data-xuexitong.js?v=2.1.0"></script>
 
-  <script src="../room.js?v=2"></script>
+  <script src="../room.js?v=3"></script>
   <script src="../annotate.js?v=4"></script>
-  <script src="app.js?v=2.0.4"></script>
-  <script src="../update-check.js?v=2.0.4" data-version="2.0.4" data-version-url="version.json"></script>
-  <script src="../cloud-sync.js?v=2.0.4"></script>
+  <script src="app.js?v=2.1.0"></script>
+  <script src="../update-check.js?v=2.1.0" data-version="2.1.0" data-version-url="version.json"></script>
+  <script src="../cloud-sync.js?v=2.1.0"></script>
 </body>
 </html>

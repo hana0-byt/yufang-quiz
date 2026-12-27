@@ -7,6 +7,9 @@
   var CHAPTERS = (P.chapters || []).slice().sort(function (a, b) { return a.i - b.i; });
   var QUIZ = P.quiz || [];
   var YATI = P.yati || { quiz: [], shared: [], short: [], cases: [] };
+  var XXT = P.xuexitong || { meta: {}, sections: [], quiz: [] };
+  var XXT_QUIZ = XXT.quiz || [];
+  var XXT_SECTIONS = XXT.sections || [];
   var COMPARE = P.comparisons || [];
   var RECALL = P.recall || [];
   var QUICK = P.quick || [];
@@ -14,6 +17,7 @@
   var byId = new Map();
   QUIZ.forEach(function (q) { byId.set(q.id, q); });
   (YATI.quiz || []).forEach(function (q) { byId.set(q.id, q); });
+  XXT_QUIZ.forEach(function (q) { byId.set(q.id, q); });
   var recallById = new Map();
   RECALL.forEach(function (c) { recallById.set(c.id, c); });
   var chByI = new Map();
@@ -58,7 +62,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.0.4';
+  var VERSION = '2.1.0';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -85,7 +89,7 @@
   var TYPE_LABEL = { single: '单选题', multi: '多选题', judge: '判断题', case: '病例分析题', morph: '形态识别题', compare: '鉴别对比题', mechanism: '机制分析题' };
   var DIFF_LABEL = { A: 'A 基础记忆', B: 'B 理解应用', C: 'C 综合分析' };
   var KEY_CHAPTERS = [1, 2, 3, 4, 5, 6, 7];
-  var ALLQ = QUIZ.concat(YATI.quiz || []);
+  var ALLQ = QUIZ.concat(YATI.quiz || []).concat(XXT_QUIZ);
   var YATI_BANNER = '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · 240 题</span><h2>药理押题专区</h2><p>医考帮题库 + 平时作业 / 测验押题：240 道（单选 200 + 多选 40）+ 简答 12 · PPT 自测 197 道另计</p><span class="yb-go">进入押题 →</span></a>';
   function isMulti(q) { return Array.isArray(q.answer); }
   function answerSet(q) { return isMulti(q) ? q.answer.slice() : [q.answer]; }
@@ -712,7 +716,7 @@
     var map = {
       '/home': 'home', '/learn': 'learn', '/compare': 'compare', '/quiz': 'quiz', '/summary': 'quiz',
       '/wrong': 'wrong', '/report': 'report', '/recall': 'learn', '/quick': 'home', '/search': 'search',
-      '/recite': 'recite',
+      '/recite': 'recite', '/xuexitong': 'xxt',
       '/settings': 'settings'
     };
     var active = map[path] || '';
@@ -778,8 +782,38 @@
     return r.correct ? '上次答对' : '上次答错';
   }
 
+  // ---------- 学习通里的题（来自《药理学习通.docx》，独立题池） ----------
+  var XXT_SEC = {};
+  XXT_SECTIONS.forEach(function (sec) { XXT_SEC[sec.id] = sec; });
+  function xxtRollup() {
+    var done = 0, good = 0, inWrong = 0;
+    XXT_QUIZ.forEach(function (q) {
+      var r = state.records[q.id];
+      if (!r) return;
+      done++;
+      if (r.correct) good++;
+      if (r.inWrong) inWrong++;
+    });
+    return { total: XXT_QUIZ.length, done: done, good: good, inWrong: inWrong, acc: done ? Math.round(good / done * 100) : null };
+  }
+  function xxtSectionStats(secNo) {
+    var total = 0, done = 0, good = 0;
+    XXT_QUIZ.forEach(function (q) {
+      if (q.sec !== secNo) return;
+      total++;
+      var r = state.records[q.id];
+      if (r) { done++; if (r.correct) good++; }
+    });
+    return { total: total, done: done, acc: done ? Math.round(good / done * 100) : null };
+  }
+  function qChapterMeta(q) {
+    if (q.xxt) return '学习通 · ' + esc(q.kp || '');
+    return '第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '');
+  }
+
   // ---------- 首页 ----------
   function viewHome() {
+    var xr = xxtRollup();
     var backup = '<div class="panel home-backup">' +
       '<h2>数据备份</h2>' +
       '<p>做题、错题本、背诵记录和看过的章节都存在这台设备的浏览器里。换浏览器或清数据前，导出一份记录文件，之后导入就能恢复。</p>' +
@@ -792,10 +826,11 @@
 
 
     return StudyRoom.home({chapters:CHAPTERS,state,esc,stats:chapterStats,cards:reciteStats,
-      roll:quizRollup(),wrong:wrongIds().map(id=>byId.get(id).ch),days:last7(),
-      chapter:learnDefaultChapter(),compares:COMPARE.length}) +
+      roll:quizRollup(),wrong:wrongIds().map(function(id){var qq=byId.get(id);return qq && !qq.xxt ? qq.ch : null;}).filter(function(ch){return ch != null;}),days:last7(),
+      chapter:learnDefaultChapter(),compares:COMPARE.length,
+      xxt: xr.total ? {total:xr.total,sections:XXT_SECTIONS.length,done:xr.done,acc:xr.acc,inWrong:xr.inWrong} : null}) +
       '<details class="manage"><summary>学习记录与备份</summary>'+backup+'</details>' +
-      '<p class="home-foot">据《药理学 · 期末考点精讲》45 页 PPT 整理 · PPT 自测题与背诵卡为照 PPT 自编，不是老师原题 · 240 押题来自医考帮题库与平时作业/测验 · 以本班教材和老师课件为准 · v' + VERSION + '</p>';
+      '<p class="home-foot">据《药理学 · 期末考点精讲》45 页 PPT 整理 · PPT 自测题与背诵卡为照 PPT 自编，不是老师原题 · 240 押题来自医考帮题库与平时作业/测验 · 学习通 418 题来自《药理学习通.docx》 · 以本班教材和老师课件为准 · v' + VERSION + '</p>';
   }
 
   // ---------- 章节精讲 ----------
@@ -875,7 +910,7 @@
   function viewQuizHub() {
     var roll = quizRollup(), w = wrongInfo(), unseen = unseenIds().length, stars = starIds().length;
     var head = '<div class="page-head"><span class="eyebrow">PPT 自测</span><h1>拿自编题检查自己</h1>' +
-      '<p>这里 ' + QUIZ.length + ' 道题全部照《药理学 · 期末考点精讲》45 页 PPT 编写，用来检查检索和易混点，<b>不是老师题库或原题</b>。含单选与多选（全对才对），每题标注章节、知识点与难度、带解析。240 道押题在押题专区另计。</p></div>';
+      '<p>这里 ' + QUIZ.length + ' 道题全部照《药理学 · 期末考点精讲》45 页 PPT 编写，用来检查检索和易混点，<b>不是老师题库或原题</b>。含单选与多选（全对才对），每题标注章节、知识点与难度、带解析。240 道押题在押题专区另计；<a href="#/xuexitong"><b>学习通里的题 ' + XXT_QUIZ.length + ' 道</b></a>在「学习通」专区单独刷、单独计进度。</p></div>';
     var panel = '<div class="progress-card">' +
       '<div class="stats-row">' +
         '<div class="stat"><b>' + QUIZ.length + '</b><span>自测题</span></div>' +
@@ -892,6 +927,7 @@
     var actions = '<div class="quiz-actions">' +
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
       '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 只考 PPT 自测）</button>' +
+      '<a class="btn" href="#/xuexitong">学习通里的题（' + XXT_QUIZ.length + ' 道）</a>' +
       YATI_BANNER +
       (QUIZ.filter(isExt).length ? '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' : '') +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
@@ -1008,7 +1044,7 @@
     var banner = '';
     if (study) {
       banner = '<div class="result-banner ok"><span class="rb-icon">✓</span><div>正确答案：' + lettersOf(q.answer) +
-        '<span class="rb-sub">背题模式 · 直接看答案和解析，不记入做题记录</span></div></div>';
+        '<span class="rb-sub">背题模式 · 直接看答案' + (q.xxt ? '（原文档未附解析）' : '和解析') + '，不记入做题记录</span></div></div>';
     } else if (answered && !exam) {
       banner = '<div class="result-banner ' + (ans.correct ? 'ok' : 'bad') + '">' +
         '<span class="rb-icon">' + (ans.correct ? '✓' : '×') + '</span><div>' + (ans.correct ? '回答正确' : '回答不正确') +
@@ -1044,22 +1080,23 @@
       '</div>') +
       '<article class="qcard" data-qid="' + q.id + '">' +
         '<div class="q-head">' +
+          (q.xxt ? '<span class="q-tag xxt-tag">学习通题</span>' : '') +
           '<span class="q-tag">' + qType + '</span>' +
           (q.diff ? '<span class="q-tag diff">' + esc(DIFF_LABEL[q.diff] || q.diff) + '</span>' : '') +
           (q.ext ? '<span class="q-tag ext">拓展</span>' : '') +
-          '<span class="q-chapter">第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '') + '</span>' +
+          '<span class="q-chapter">' + qChapterMeta(q) + '</span>' +
           '<span class="q-tools">' +
             '<button type="button" class="q-tool' + (star ? ' on' : '') + '" data-act="star" aria-pressed="' + star + '">' +
               icon('star') + (star ? '已收藏' : '收藏') + '</button>' +
           '</span>' +
         '</div>' +
         '<div class="q-stem">' + esc(q.q) + '</div>' +
-        '<p class="q-hint">' + (study ? '背题模式：先自己答，再看下面的答案和解析' : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
+        '<p class="q-hint">' + (study ? (q.xxt ? '背题模式：先自己答，再看答案。原文档未附解析。' : '背题模式：先自己答，再看下面的答案和解析') : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
         '<div class="options">' + opts + '</div>' +
         multiBar +
         banner +
         (reveal ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
-        (reveal ? (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>') : '') +
+        (reveal ? (q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，原文档未附解析</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
       '</article>' +
       '<div class="p-nav">' +
         '<button type="button" class="btn ghost" data-act="prev"' + (s.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
@@ -1118,7 +1155,7 @@
       '<a role="tab" aria-selected="' + (tab === 'star') + '" class="' + (tab === 'star' ? 'on' : '') + '" href="#/wrong?tab=star">收藏（' + starIds().length + '）</a>' +
     '</div>';
     var head = '<div class="page-head"><span class="eyebrow">错题本</span><h1>答错的，集中再过一遍</h1>' +
-      '<p>答错自动进错题本；之后每答对一次记连对 1 次，连对 2 次自动移出。答错又会回来。这里包含 PPT 自测题与 240 押题，回忆卡不参与。</p></div>';
+      '<p>答错自动进错题本；之后每答对一次记连对 1 次，连对 2 次自动移出。答错又会回来。这里包含 PPT 自测题、240 押题与学习通里的题，回忆卡不参与。</p></div>';
     var actions = '';
     if (tab === 'wrong') {
       actions = '<div class="quiz-actions">' +
@@ -1133,13 +1170,13 @@
     var items = list.length
       ? list.map(function (q) {
           return '<button type="button" class="wrong-item" data-act="start-one" data-id="' + q.id + '">' +
-            '<span class="wi-main"><span class="wi-meta">第 ' + q.ch + ' 章 · ' + qStatusText(q) + '</span>' +
+            '<span class="wi-main"><span class="wi-meta">' + (q.xxt ? '学习通 · ' + esc(q.kp || '') : '第 ' + q.ch + ' 章') + ' · ' + qStatusText(q) + '</span>' +
             '<span class="wi-stem">' + esc(q.q) + '</span></span>' +
             '<span class="wi-go">' + icon('right') + '</span></button>';
         }).join('')
-      : '<div class="empty small">' + (tab === 'star' ? '还没有收藏题目。做题时点一下右上角的『收藏』。' : '错题本是空的。做几道 PPT 自测或押题，答错的会自动进来。') + '</div>';
+      : '<div class="empty small">' + (tab === 'star' ? '还没有收藏题目。做题时点一下右上角的『收藏』。' : '错题本是空的。做几道 PPT 自测、押题或学习通里的题，答错的会自动进来。') + '</div>';
     return head + tabs + actions + '<div class="wrong-list">' + items + '</div>' +
-      '<p class="home-foot">错题按每题最近一次作答的状态维护 · PPT 自测 + 押题共用</p>';
+      '<p class="home-foot">错题按每题最近一次作答的状态维护 · PPT 自测 + 押题 + 学习通里的题共用</p>';
   }
 
   // ---------- 主动回忆页 ----------
@@ -1381,7 +1418,7 @@
     var q = (query || '').trim();
     if (!q) return null;
     var lq = q.toLowerCase();
-    var res = { k: [], quiz: [], compare: [], recall: [] };
+    var res = { k: [], quiz: [], xxt: [], compare: [], recall: [] };
     CHAPTERS.forEach(function (ch) {
       ch.sections.forEach(function (sec, si) {
         var parts = [sec.title];
@@ -1398,6 +1435,10 @@
     QUIZ.forEach(function (q2) {
       var hay = (q2.q + '\n' + q2.options.join('\n') + '\n' + (q2.explain || '') + '\n' + (q2.kp || '') + '\n' + (q2.focus || '')).toLowerCase();
       if (hay.indexOf(lq) >= 0) res.quiz.push(q2);
+    });
+    XXT_QUIZ.forEach(function (q2) {
+      var hay = (q2.q + '\n' + q2.options.join('\n') + '\n' + (q2.explain || '') + '\n' + (q2.kp || '') + '\n学习通').toLowerCase();
+      if (hay.indexOf(lq) >= 0) res.xxt.push(q2);
     });
     COMPARE.forEach(function (c) {
       var hay = (c.title + '\n' + c.cols.join('\n') + '\n' + c.rows.map(function (r) { return r.join('\n'); }).join('\n') + '\n' + (c.note || '')).toLowerCase();
@@ -1426,7 +1467,7 @@
       return;
     }
     var res = searchHits(q);
-    var total = res.k.length + res.quiz.length + res.compare.length + res.recall.length;
+    var total = res.k.length + res.quiz.length + res.xxt.length + res.compare.length + res.recall.length;
     if (!total) {
       box.innerHTML = '<div class="empty small">没有找到『' + esc(q.trim()) + '』。换个短一点的词试试。</div>';
       return;
@@ -1445,6 +1486,11 @@
         '<span class="result-badge q">自测题</span><span class="result-main"><b>' + hl(x.q, q) + '</b>' +
         '<small>第 ' + x.ch + ' 章 · 点开做这道题</small></span></button>';
     });
+    var xxtHits = res.xxt.slice(0, 12).map(function (x) {
+      return '<button type="button" class="result-item" data-act="start-one" data-id="' + x.id + '">' +
+        '<span class="result-badge xxt">学习通</span><span class="result-main"><b>' + hl(x.q, q) + '</b>' +
+        '<small>学习通 · ' + esc(x.kp) + ' · 点开做这道题</small></span></button>';
+    });
     var cp = res.compare.slice(0, 10).map(function (x) {
       return '<a class="result-item" href="#/compare?id=' + encodeURIComponent(x.id) + '">' +
         '<span class="result-badge c">对比表</span><span class="result-main"><b>' + hl(x.title, q) + '</b>' +
@@ -1456,6 +1502,7 @@
         '<small>第 ' + x.ch + ' 章 · 点开背本章回忆卡</small></span></button>';
     });
     box.innerHTML = group('知识点', res.k.length, k) + group('自测题', res.quiz.length, qz) +
+      group('学习通里的题', res.xxt.length, xxtHits) +
       group('对比表', res.compare.length, cp) + group('回忆卡', res.recall.length, rc);
   }
 
@@ -1484,7 +1531,7 @@
         '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>' +
       '</div>' +
       '<div class="panel settings-panel about"><h2>关于这份材料</h2>' +
-      '<p>知识点按《药理学 · 期末考点精讲》45 页 PPT 整理（P4–P42 正片 + P2/P45 附录），章节顺序与 PPT 的 7 组考点一致。197 道 PPT 自测题、21 张对比表、背诵卡都是照 PPT 编写的，<b>不是老师题库或原题</b>。240 道押题来自医考帮题库与平时作业/测验押题，与 PPT 自测分开计。背诵模式把每一条章节知识点、每张对比表和回忆卡自动合成卡片，先自己说再翻面。带 ▲ 的页是教材口径补全，不是老师原话；考试请以本班教材和老师课件为最终依据。</p>' +
+      '<p>知识点按《药理学 · 期末考点精讲》45 页 PPT 整理（P4–P42 正片 + P2/P45 附录），章节顺序与 PPT 的 7 组考点一致。197 道 PPT 自测题、21 张对比表、背诵卡都是照 PPT 编写的，<b>不是老师题库或原题</b>。240 道押题来自医考帮题库与平时作业/测验押题，与 PPT 自测分开计。另有《药理学习通.docx》里的 ' + XXT_QUIZ.length + ' 道<b>学习通里的题</b>，在「学习通」专区按 24 组作业 / 测试单独刷、单独计进度；原文档只给答案，未附解析。背诵模式把每一条章节知识点、每张对比表和回忆卡自动合成卡片，先自己说再翻面。带 ▲ 的页是教材口径补全，不是老师原话；考试请以本班教材和老师课件为最终依据。</p>' +
         '<p class="muted">版本 v' + VERSION + ' · 单文件离线版 · 进度保存在 localStorage</p>' +
       '</div>';
   }
@@ -1608,6 +1655,61 @@
         '<p class="meta">押题是按重点蒸馏的高频基础题，不保证原题重现；考试以老师课件为准。押题进度单独计，做题记录、收藏和错题本和 PPT 自测一并保存。</p></div>';
   }
 
+  // ---------- 学习通题库（《药理学习通.docx》，独立题池） ----------
+  function viewXuexitong() {
+    var roll = xxtRollup();
+    var secTotal = XXT_SECTIONS.length;
+    var singleTotal = 0, multiTotal = 0;
+    XXT_QUIZ.forEach(function (q) { if (isMulti(q)) multiTotal++; else singleTotal++; });
+    var pct = roll.total ? Math.round(roll.done / roll.total * 100) : 0;
+    var hero = '<section class="xxt-hero">' +
+      '<span class="xxt-kicker">学习通 · 作业与章节测试</span>' +
+      '<h1>学习通里的题</h1>' +
+      '<p>来自学习通《药理学习通.docx》里的 ' + secTotal + ' 组题，共 <b>' + roll.total + '</b> 道：单选 ' + singleTotal + '、多选 ' + multiTotal + '。这些是<b>学习通里的题</b>，和 PPT 自编题、押题题库分开统计。</p>' +
+      '<div class="xxt-hero-actions">' +
+        '<button type="button" class="btn xxt-main" data-act="xxt-start">随机刷全部（' + roll.total + '）</button>' +
+        '<button type="button" class="btn xxt-ghost" data-act="xxt-order">按学习通原顺序刷</button>' +
+        '<button type="button" class="btn xxt-ghost" data-act="xxt-study">背题模式 · 看答案</button>' +
+      '</div>' +
+    '</section>';
+    var panel = '<div class="progress-card xxt-progress">' +
+      '<div class="stats-row">' +
+        '<div class="stat"><b>' + roll.done + '</b><span>已做</span></div>' +
+        '<div class="stat"><b>' + roll.good + '</b><span>做对</span></div>' +
+        '<div class="stat"><b>' + (roll.done ? roll.acc + '%' : '—') + '</b><span>正确率</span></div>' +
+        '<div class="stat"><b>' + roll.inWrong + '</b><span>错题本</span></div>' +
+      '</div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="bar-label">学习通进度 ' + roll.done + ' / ' + roll.total + '（' + pct + '%）· 错题和其他题库共用错题本，连对 2 次移出 · 背题模式不记入做题记录</div>' +
+    '</div>';
+    var cards = XXT_SECTIONS.map(function (sec) {
+      var st = xxtSectionStats(sec.i);
+      var donePct = st.total ? Math.round(st.done / st.total * 100) : 0;
+      var stat = st.done ? ('已做 ' + st.done + '/' + st.total + ' · 正确率 ' + st.acc + '%') : '还没做过';
+      return '<article class="xxt-card">' +
+        '<div class="xxt-card-head"><span class="xxt-num">' + pad2(sec.i) + '</span>' +
+          '<div class="xxt-card-name"><h3>' + esc(sec.title) + '</h3>' +
+            '<p>' + esc(sec.group) + ' · ' + sec.count + ' 题 · 单选 ' + sec.single + ' / 多选 ' + sec.multi + '</p></div></div>' +
+        '<div class="xxt-bar"><i style="width:' + donePct + '%"></i></div>' +
+        '<div class="xxt-card-foot"><span class="xxt-card-stat">' + stat + '</span>' +
+          '<span class="xxt-card-btns">' +
+            '<button type="button" class="btn small primary" data-act="xxt-start-sec" data-sec="' + sec.id + '">刷题</button>' +
+            '<button type="button" class="btn small" data-act="xxt-study-sec" data-sec="' + sec.id + '">背题</button>' +
+          '</span></div>' +
+      '</article>';
+    }).join('');
+    var list = '<div class="section-title xxt-list-title"><h2>按学习通的 ' + secTotal + ' 组刷</h2><span>作业 / 单元测试 / 章节测试</span></div>' +
+      '<div class="xxt-grid">' + cards + '</div>';
+    var about = '<div class="panel xxt-about">' +
+      '<h2>学习通里的题 · 来源说明</h2>' +
+      '<p>题目、选项和答案都来自《药理学习通.docx》里的学习通作业与测试，共 24 组、418 条（原文档里跨组重复出现的题也保留）。只清理了 Word 里粘进来的多余题号、分值尾巴和 .xls 文件名；没有改题干、选项和答案。</p>' +
+      '<p>原文档只给答案字母，没有逐题解析，所以这里不补写解析。答完显示原答案；答错照样进全站错题本，收藏、搜索和云同步也都能用。</p>' +
+      '<p>这些是<b>学习通里的题</b>，不是 PPT 自编题，也不属于 240 道押题；PPT 自测与模拟考试仍只统计 PPT 自测，学习通题的进度单独统计。</p>' +
+      '<div class="xxt-cross"><a class="btn small ghost" href="#/quiz">← PPT 自测（' + QUIZ.length + '）</a><a class="btn small ghost" href="#/yati">押题专区（' + (YATI.quiz || []).length + '）</a><a class="btn small ghost" href="#/wrong">错题本</a></div>' +
+    '</div>';
+    return hero + panel + list + about;
+  }
+
   // ---------- 渲染 ----------
   function render() {
     var route = parseHash();
@@ -1629,6 +1731,7 @@
         if (state.session) { html = viewQuiz(); title = '自测 · ' + state.session.title; }
         else { html = viewQuizHub(); title = '自测刷题 · 药理学'; }
         break;
+      case '/xuexitong': html = viewXuexitong(); title = '学习通里的题 · 药理学'; break;
       case '/yati': html = viewYati(); title = '押题专区 · 药理学'; break;
       case '/summary': html = viewSummary(); title = '本组小结 · 药理学'; break;
       case '/wrong': html = viewWrong(route.params); title = '错题本 · 药理学'; break;
@@ -1699,6 +1802,11 @@
       case 'yati-jump': { var t=document.getElementById(ds.to); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); break; }
       case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 背题', { kind: 'yati', study: true }); break;
       case 'start-yati-group': { var gq=(YATI.quiz||[]).filter(function(q){return (q.group||'其他')===ds.group;}); startSession(shuffle(gq.map(function(q){return q.id;})), '押题 · ' + ds.group, { kind: 'yati' }); break; }
+      case 'xxt-start': startSession(shuffle(XXT_QUIZ.map(function(q){return q.id;})), '学习通 · ' + XXT_QUIZ.length + ' 题随机', { kind: 'xxt' }); break;
+      case 'xxt-order': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); break;
+      case 'xxt-study': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题背题', { kind: 'xxt', study: true }); break;
+      case 'xxt-start-sec': { var xs=XXT_SEC[ds.sec]; if(!xs)break; var xids=XXT_QUIZ.filter(function(q){return q.sec===xs.i;}).map(function(q){return q.id;}); startSession(shuffle(xids), '学习通 · ' + xs.title, { kind: 'xxt' }); break; }
+      case 'xxt-study-sec': { var xs2=XXT_SEC[ds.sec]; if(!xs2)break; var xids2=XXT_QUIZ.filter(function(q){return q.sec===xs2.i;}).map(function(q){return q.id;}); startSession(xids2, '学习通 · ' + xs2.title + ' · 背题', { kind: 'xxt', study: true }); break; }
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
       case 'start-kp-name': startKp(ds.kp); break;
       case 'submit-multi': submitMulti(); break;

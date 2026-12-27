@@ -7,12 +7,13 @@ window.StudyRoom = (() => {
   const percent=(a,b)=>b?Math.round(100*a/b):0;
   const bar=(a,b)=>'<i class="track"><i style="width:'+percent(a,b)+'%"></i></i>';
   const link=(url,label)=>'<a href="#/'+url+'">'+label+'</a>';
-  function home({chapters,state,esc,stats,cards,roll,wrong,days,chapter,compares}) {
+  function home({chapters,state,esc,stats,cards,roll,wrong,days,chapter,compares,xxt}) {
     const c=chapters.find(o=>o.i===chapter)||chapters[0];
     const session=state.session,deck=state.recite.session;
     const rec=cards(null),max=Math.max(1,...days.map(d=>d.total));
     let html='<div class="room"><div class="study-main"><div class="r-title"><div><small>'+en+'</small><h1>'+title+'</h1></div>'+link('search','搜索考点　⌕')+'</div>';
     html+='<section class="lesson-cover"><div><small>'+(state.lastChapter?'继续学习':'从这里开始')+'　 /　 CH. '+num(c.i)+'</small><h2>'+esc(c.tab)+'</h2><p>'+esc(c.sub||c.title)+'</p>'+link('learn?ch='+c.i,(state.lastChapter?'继续精讲':'阅读精讲')+'　→')+'</div><div class="books" aria-hidden="true"><i></i><i></i><i></i><b>✳</b></div></section>';
+    if(xxt)html+='<a class="xxt-strip" href="#/xuexitong"><span class="xxt-badge">学习通</span><span class="xxt-strip-main"><strong>学习通里的题 <b>'+xxt.total+'</b> 道</strong><small><span class="xxt-strip-meta">'+xxt.sections+' 组作业 / 测试 · </span>已做 '+xxt.done+' / '+xxt.total+' · 正确率 '+(xxt.done?xxt.acc+'%':'—')+'</small></span><span class="xxt-go">去刷题 →</span></a>';
     if(session)html+='<a class="ongoing" href="#/quiz"><b>继续答题　'+esc(session.title)+'</b><span>'+(session.idx+1)+' / '+session.ids.length+'　→</span></a>';
     if(deck&&!deck.finished)html+='<a class="ongoing" href="#/recite"><b>继续背诵　'+esc(deck.title)+'</b><span>'+(deck.pos+1)+' / '+deck.ids.length+'　→</span></a>';
     html+='<div class="r-title"><h2>课程目录</h2><select id="course-filter" aria-label="筛选章节"><option value="all">全部章节</option><option value="unread">还没读过</option><option value="unanswered">自测未完成</option><option value="weak">有错题待练</option></select></div><div class="syllabus">';
@@ -28,6 +29,7 @@ window.StudyRoom = (() => {
       '<div class="r-line">已记住的卡片<b>'+rec.known+' / '+rec.total+'</b></div>'+bar(rec.known,rec.total)+
       '<div class="r-line">已读章节<b>'+chapters.filter(x=>state.visited[x.i]).length+' / '+chapters.length+'</b></div>'+bar(chapters.filter(x=>state.visited[x.i]).length,chapters.length)+'</div>';
     html+='<div class="widget fast"><h3>快速复习</h3>'+
+      (xxt?link('xuexitong','学习通里的题 <b>'+xxt.total+' 道 ↗</b>'):'')+
       (course==='zhenduan'?'':link('yati','期末押题 <b>专项练习 ↗</b>'))+link('wrong','错题本 <b>'+wrong.length+' 题 ↗</b>')+link('compare','易混对比 <b>'+compares+' 组 ↗</b>')+link('quick','考前速查 <b>重点 ↗</b>')+link('recall','主动回忆 <b>问答 ↗</b>')+'</div>';
     html+='<div class="widget week"><h3>近七天练习量</h3><p>做题数与复习卡片数之和</p><div>'+days.map(d=>'<span title="'+d.key+'"><b>'+d.total+'</b><i style="height:'+(3+56*d.total/max)+'px"></i>'+(d.today?'今天':d.label)+'</span>').join('')+'</div></div></aside></div>';
     return html;

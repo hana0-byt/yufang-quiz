@@ -20,12 +20,12 @@
 <div class="subject-grid"><a class="subject yaoli" href="./yaoli/" aria-label="进入药理学复习站">
             <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13 13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7ZM8 9l7 7"/></svg></i><span>↗</span></div><div class="sub-kicker">PHARMACOLOGY</div>
             <h2>药理学</h2>
-            <p>45 页课件精讲 · 21 组对比 · 240 道押题</p>
+            <p>45 页课件精讲 · 240 道押题 · 学习通 418 题</p>
             <div class="sub-progress">
               <div class="sub-bar"><i id="yaoli-bar"></i></div>
               <div class="sub-progress-text">
                 <span id="yaoli-done">PPT 自测 0 / 197 题</span>
-                <span id="yaoli-extra">已看 0 / 8 章 · 押题 0 / 240</span>
+                <span id="yaoli-extra">已看 0 / 8 章 · 押题 0 / 240 · 学习通 0 / 418</span>
               </div>
             </div>
 
@@ -157,7 +157,7 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
       var PATHO_TOTAL = 340, PATHO_CHAPTERS = 12, PATHO_RECITE = 208,
         ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_RECITE = 234,
         YUFANG_TOTAL = 397, JINENG_TOTAL = 196, LANGUAGE_TOTAL = 16,
-        YAOLI_QUIZ_TOTAL = 197, YAOLI_YATI_TOTAL = 240, YAOLI_CHAPTERS = 8;
+        YAOLI_QUIZ_TOTAL = 197, YAOLI_YATI_TOTAL = 240, YAOLI_CHAPTERS = 8, YAOLI_XXT_TOTAL = 418;
 
       function read(key) {
         try {
@@ -234,20 +234,21 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
         var yl = read(YAOLI_KEY);
         if (yl || !read(YAOLI_OLD_KEY)) {
           yl = yl || {};
-          var ylDone = 0, ylYati = 0;
+          var ylDone = 0, ylYati = 0, ylXxt = 0;
           Object.keys(yl.records || {}).forEach(function (id) {
             if (id.indexOf('ppt-') === 0) ylDone++;
             else if (id.indexOf('yl-') === 0) ylYati++;
+            else if (id.indexOf('xxt-') === 0) ylXxt++;
           });
           var ylChapters = countKeys(yl.visited);
           setText('yaoli-done', 'PPT 自测 ' + Math.min(ylDone, YAOLI_QUIZ_TOTAL) + ' / ' + YAOLI_QUIZ_TOTAL + ' 题');
-          setText('yaoli-extra', '已看 ' + Math.min(ylChapters, YAOLI_CHAPTERS) + ' / ' + YAOLI_CHAPTERS + ' 章 · 押题 ' + Math.min(ylYati, YAOLI_YATI_TOTAL) + ' / ' + YAOLI_YATI_TOTAL);
+          setText('yaoli-extra', '已看 ' + Math.min(ylChapters, YAOLI_CHAPTERS) + ' / ' + YAOLI_CHAPTERS + ' 章 · 押题 ' + Math.min(ylYati, YAOLI_YATI_TOTAL) + ' / ' + YAOLI_YATI_TOTAL + ' · 学习通 ' + Math.min(ylXxt, YAOLI_XXT_TOTAL) + ' / ' + YAOLI_XXT_TOTAL);
           setBar('yaoli-bar', percent(ylDone, YAOLI_QUIZ_TOTAL));
         } else {
           var ylOld = read(YAOLI_OLD_KEY) || {};
           var ylOldDone = countKeys(ylOld.done);
           setText('yaoli-done', '旧版押题 ' + Math.min(ylOldDone, YAOLI_YATI_TOTAL) + ' / ' + YAOLI_YATI_TOTAL + ' 题');
-          setText('yaoli-extra', '打开药理学即可迁移 · 还有 PPT 精讲和 197 道自测');
+          setText('yaoli-extra', '打开药理学即可迁移 · 还有 PPT 精讲、197 道自测和 418 题学习通题库');
           setBar('yaoli-bar', percent(ylOldDone, YAOLI_YATI_TOTAL));
         }
 
@@ -327,7 +328,7 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
       document.addEventListener('visibilitychange', function () { if (!document.hidden) paint(); });
     })();
   </script>
-  <script src="update-check.js?v=1.3.0" data-version="1.3.0" data-version-url="version.json"></script>
-  <script src="cloud-sync.js?v=1.3.0"></script>
+  <script src="update-check.js?v=1.3.1" data-version="1.3.1" data-version-url="version.json"></script>
+  <script src="cloud-sync.js?v=1.3.1"></script>
 </body>
 </html>
