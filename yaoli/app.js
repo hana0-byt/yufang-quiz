@@ -65,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.5';
+  var VERSION = '2.1.6';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -159,6 +159,7 @@
       stars: [],
       daily: {},
       session: null,
+      sessions: {},
       recall: null,
       lastGroup: null,
       settings: { theme: 'auto', font: 'standard', autoExplain: false }
@@ -175,6 +176,90 @@
       });
     }
     return { q: q, c: c };
+  }
+
+  var POOL_LABEL = { quiz: 'PPT 自测', yati: '押题', xxt: '学习通', xt2: '学习通2', wrong: '错题本', star: '收藏', mixed: '综合练习' };
+  function poolOfQuestion(q) {
+    if (!q) return 'quiz';
+    if (q.xuetong2) return 'xt2';
+    if (q.xxt) return 'xxt';
+    if (q.yati) return 'yati';
+    return 'quiz';
+  }
+  function poolOfIds(ids, kind) {
+    if (kind === 'wrong') return 'wrong';
+    if (kind === 'star') return 'star';
+    var pools = {};
+    (ids || []).forEach(function (id) { pools[poolOfQuestion(byId.get(id))] = true; });
+    var ks = Object.keys(pools);
+    return ks.length === 1 ? ks[0] : (ks.length ? 'mixed' : 'quiz');
+  }
+  function sessionKeyFor(ids, kind, pool) {
+    // 旧会话没有 key：按题池+题型子集推断，尽量落回它自己的池子，不串到别的专区。
+    if (kind === 'exam') return 'quiz-exam';
+    if (kind === 'wrong') return 'wrong';
+    if (kind === 'star') return 'star';
+    if (kind === 'unseen') return 'quiz-unseen';
+    var allSingle = ids.length && ids.every(function (id) { var q = byId.get(id); return q && !isMulti(q); });
+    var allMulti = ids.length && ids.every(function (id) { var q = byId.get(id); return q && isMulti(q); });
+    if (pool === 'xt2') return allMulti ? 'xt2-multi' : 'xt2-single';
+    if (pool === 'xxt') {
+      var secs = {};
+      ids.forEach(function (id) { var q = byId.get(id); if (q) secs[q.sec] = true; });
+      var sk = Object.keys(secs);
+      if (sk.length === 1 && ids.length < XXT_QUIZ.length && !allSingle && !allMulti) return 'xxt-sec-' + sk[0];
+      return allSingle ? 'xxt-single' : allMulti ? 'xxt-multi' : 'xxt-all';
+    }
+    if (pool === 'yati') {
+      var gs = {};
+      ids.forEach(function (id) { var q = byId.get(id); if (q) gs[q.group || '其他'] = true; });
+      var gk = Object.keys(gs);
+      if (gk.length === 1 && ids.length < (YATI.quiz || []).length && !allSingle && !allMulti) return 'yati-group-' + gk[0];
+      return allSingle ? 'yati-single' : allMulti ? 'yati-multi' : 'yati-all';
+    }
+    if (pool === 'quiz') {
+      var chs = {};
+      ids.forEach(function (id) { var q = byId.get(id); if (q) chs[q.ch] = true; });
+      var ck = Object.keys(chs);
+      if (kind === 'chapter' && ck.length === 1) return 'quiz-chapter-' + ck[0];
+      return allSingle && ids.length > 20 ? 'quiz-single' : allMulti && ids.length > 5 ? 'quiz-multi' : 'quiz-all';
+    }
+    return pool + '-' + (kind || 'custom');
+  }
+  function normalizeSession(rawSes) {
+    if (!rawSes || !Array.isArray(rawSes.ids)) return null;
+    var ids = rawSes.ids.filter(function (id) { return byId.has(id); });
+    if (!ids.length) return null;
+    var kind = String(rawSes.kind || '');
+    var pool = POOL_LABEL[rawSes.pool] ? rawSes.pool : poolOfIds(ids, kind);
+    var ses = {
+      ids: ids,
+      idx: clamp(Number(rawSes.idx) || 0, 0, ids.length - 1),
+      title: String(rawSes.title || '继续自测'),
+      kind: kind,
+      pool: pool,
+      key: String(rawSes.key || sessionKeyFor(ids, kind, pool)),
+      study: !!rawSes.study,
+      answers: {}, answered: {}, drafts: {},
+      exam: !!rawSes.exam,
+      deadline: Number(rawSes.deadline) || null,
+      startedAt: Number(rawSes.startedAt) || Date.now(),
+      updatedAt: Number(rawSes.updatedAt) || Number(rawSes.startedAt) || Date.now()
+    };
+    Object.keys(rawSes.answers || {}).forEach(function (id) {
+      var q = byId.get(id), a = rawSes.answers[id];
+      if (!q || !a || typeof a !== 'object') return;
+      var sel = normSel(a.sel);
+      if (!validSel(q, sel)) return;
+      ses.answers[id] = { sel: sel, correct: isCorrect(q, sel) };
+      ses.answered[id] = true;
+    });
+    Object.keys(rawSes.drafts || {}).forEach(function (id) {
+      var q2 = byId.get(id);
+      if (!q2 || !Array.isArray(rawSes.drafts[id])) return;
+      ses.drafts[id] = rawSes.drafts[id].map(Number).filter(function (k) { return k >= 0 && k < q2.options.length; });
+    });
+    return ses;
   }
   function normalizeState(raw) {
     var s = defaultState();
@@ -247,37 +332,24 @@
     if (raw.daily && typeof raw.daily === 'object') {
       Object.keys(raw.daily).forEach(function (k) { s.daily[k] = normalizeDailyItem(raw.daily[k]); });
     }
-    if (raw.session && Array.isArray(raw.session.ids)) {
-      var ids = raw.session.ids.filter(function (id) { return byId.has(id); });
-      if (ids.length) {
-        var ses = {
-          ids: ids,
-          idx: clamp(Number(raw.session.idx) || 0, 0, ids.length - 1),
-          title: String(raw.session.title || '继续自测'),
-          kind: String(raw.session.kind || ''),
-          study: !!raw.session.study,
-          answers: {},
-          answered: {},
-          drafts: {},
-          exam: !!raw.session.exam,
-          deadline: Number(raw.session.deadline) || null,
-          startedAt: Number(raw.session.startedAt) || Date.now()
-        };
-        Object.keys(raw.session.answers || {}).forEach(function (id) {
-          var q = byId.get(id), a = raw.session.answers[id];
-          if (!q || !a || typeof a !== 'object') return;
-          var sel = normSel(a.sel);
-          if (!validSel(q, sel)) return;
-          ses.answers[id] = { sel: sel, correct: isCorrect(q, sel) };
-          ses.answered[id] = true;
-        });
-        Object.keys(raw.session.drafts || {}).forEach(function (id) {
-          var q2 = byId.get(id);
-          if (!q2 || !Array.isArray(raw.session.drafts[id])) return;
-          ses.drafts[id] = raw.session.drafts[id].map(Number).filter(function (k) { return k >= 0 && k < q2.options.length; });
-        });
-        s.session = ses;
-      }
+    // 每池独立会话：sessions 按 key 存（自测/押题/学习通/学习通2 及各自单选/多选子池互不覆盖），
+    // session 只是当前打开的那一组（兼容旧版/云同步）。旧版只有一个 session，按题池迁入对应 key。
+    if (raw.sessions && typeof raw.sessions === 'object') {
+      Object.keys(raw.sessions).forEach(function (k) {
+        var one = normalizeSession(raw.sessions[k]);
+        if (one) s.sessions[one.key] = one;
+      });
+    }
+    var legacySes = normalizeSession(raw.session);
+    if (legacySes) {
+      var prevSes = s.sessions[legacySes.key];
+      if (!prevSes || (legacySes.updatedAt || 0) >= (prevSes.updatedAt || 0)) s.sessions[legacySes.key] = legacySes;
+      s.session = s.sessions[legacySes.key];
+    } else if (Object.keys(s.sessions).length) {
+      var latestKey = Object.keys(s.sessions).sort(function (a, b) {
+        return (s.sessions[b].updatedAt || 0) - (s.sessions[a].updatedAt || 0);
+      })[0];
+      s.session = s.sessions[latestKey];
     }
     if (raw.recall && Array.isArray(raw.recall.ids)) {
       var rids = raw.recall.ids.filter(function (id) { return recallById.has(id); });
@@ -297,7 +369,7 @@
     if (raw.lastGroup && Array.isArray(raw.lastGroup.ids)) {
       var gids = raw.lastGroup.ids.filter(function (id) { return byId.has(id); });
       if (gids.length) {
-        var lg = { ids: gids, title: String(raw.lastGroup.title || '本组'), study: !!raw.lastGroup.study, answers: {} };
+        var lg = { ids: gids, title: String(raw.lastGroup.title || '本组'), study: !!raw.lastGroup.study, answers: {}, key: String(raw.lastGroup.key || ''), pool: String(raw.lastGroup.pool || ''), kind: String(raw.lastGroup.kind || '') };
         Object.keys(raw.lastGroup.answers || {}).forEach(function (id) {
           var q = byId.get(id), a = raw.lastGroup.answers[id];
           if (!q || !a) return;
@@ -472,6 +544,7 @@
     s.answered[q.id] = true;
     if (s.drafts) delete s.drafts[q.id];
     if (!s.exam) applyRecord(q, sel); // 模拟考试交卷时统一记入，避免中途污染
+    s.updatedAt = Date.now();
     save();
     render();
   }
@@ -487,6 +560,7 @@
       var at = d.indexOf(k);
       if (at >= 0) d.splice(at, 1); else d.push(k);
       s.drafts[q.id] = d;
+      s.updatedAt = Date.now();
       save(); render(); return;
     }
     gradeCurrent(k);
@@ -512,25 +586,75 @@
     if (!s) return 0;
     return s.ids.filter(function (id) { return s.answered && s.answered[id]; }).length;
   }
-  function resumeBannerHtml() {
-    var s = state.session;
-    if (!s || !s.ids.length) return '';
-    var done = sessionAnsweredCount(s);
-    return '<div class="panel" style="border:3px solid #047857;background:linear-gradient(135deg,#ecfdf5,#a7f3d0);color:#022c22;margin:0 0 16px;box-shadow:0 6px 20px rgba(4,120,87,.25)">' +
-      '<h2 style="margin:0 0 6px;color:#022c22">▶ 继续上次：' + esc(s.title) + (s.study ? ' · 背题' : '') + '</h2>' +
-      '<p style="margin:0 0 12px;color:#065f46;font-weight:700">刷到第 ' + (clamp(s.idx, 0, s.ids.length - 1) + 1) + ' / ' + s.ids.length + ' 题 · 已答 ' + done + ' 题。退出页面进度也保留，点继续接着刷，不用重刷。</p>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-      '<button type="button" class="btn primary" style="font-size:17px;padding:12px 26px;background:#047857;color:#fff" data-act="resume">继续上次刷题 →</button>' +
-      '<button type="button" class="btn ghost" data-act="restart-session">重新开始本组</button>' +
-      '</div></div>';
+  function poolSessions(pool) {
+    return Object.keys(state.sessions || {}).map(function (k) { return state.sessions[k]; })
+      .filter(function (x) { return x && x.ids && x.ids.length && (!pool || x.pool === pool); })
+      .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  }
+  function latestPoolSession(pool) { return poolSessions(pool)[0] || null; }
+  function resumeBannerHtml(pool) {
+    // 专区页只显示本池的继续卡；首页（pool 为空）才列全部，每张都标明题池。
+    return poolSessions(pool).map(function (s) {
+      var done = sessionAnsweredCount(s);
+      return '<div class="panel" style="border:3px solid #047857;background:linear-gradient(135deg,#ecfdf5,#a7f3d0);color:#022c22;margin:0 0 16px;box-shadow:0 6px 20px rgba(4,120,87,.25)">' +
+        '<h2 style="margin:0 0 6px;color:#022c22">▶ 继续上次 · ' + esc(POOL_LABEL[s.pool] || s.pool) + '：' + esc(s.title) + (s.study ? ' · 背题' : '') + '</h2>' +
+        '<p style="margin:0 0 12px;color:#065f46;font-weight:700">刷到第 ' + (clamp(s.idx, 0, s.ids.length - 1) + 1) + ' / ' + s.ids.length + ' 题 · 已答 ' + done + ' 题。每个题池进度分开保存，退出页面也保留，点继续接着刷，不用重刷。</p>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+        '<button type="button" class="btn primary" style="font-size:17px;padding:12px 26px;background:#047857;color:#fff" data-act="resume" data-key="' + esc(s.key) + '">继续上次刷题 →</button>' +
+        '<button type="button" class="btn ghost" data-act="restart-session" data-key="' + esc(s.key) + '">重新开始本组</button>' +
+        '</div></div>';
+    }).join('');
+  }
+  function poolList(pool) {
+    if (pool === 'yati') return YATI.quiz || [];
+    if (pool === 'xxt') return XXT_QUIZ;
+    if (pool === 'xt2') return XT2Q;
+    return QUIZ;
+  }
+  function poolStatText(list) {
+    var done = list.filter(function (q) { return state.records[q.id]; }).length;
+    var good = list.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
+    return '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good;
+  }
+  function kindSectionsHtml(pool, list) {
+    var single = list.filter(function (q) { return !isMulti(q); });
+    var multi = list.filter(function (q) { return isMulti(q); });
+    function block(kind, arr, label, note) {
+      return '<div class="section-title"><h2>' + label + '题（' + arr.length + '）</h2><span>' + poolStatText(arr) + note + '</span></div>' +
+        '<div class="yati-jump">' +
+        '<button type="button" class="hot" data-act="start-pool-kind" data-pool="' + pool + '" data-kind="' + kind + '" data-mode="order">📋 ' + label + '顺序刷<small>' + poolStatText(arr) + '</small></button>' +
+        '<button type="button" data-act="start-pool-kind" data-pool="' + pool + '" data-kind="' + kind + '" data-mode="random">🎲 ' + label + '随机刷<small>打乱顺序</small></button>' +
+        '<button type="button" data-act="start-pool-kind" data-pool="' + pool + '" data-kind="' + kind + '" data-mode="study">👀 ' + label + '背题<small>直接看答案解析</small></button>' +
+        '</div>';
+    }
+    return block('single', single, '单选', '') + block('multi', multi, '多选', ' · 全对才得分');
+  }
+  function continuePool(pool) {
+    var cur = latestPoolSession(pool);
+    if (cur) { activateSession(cur); return; }
+    var list = poolList(pool);
+    startSession(list.map(function (q) { return q.id; }),
+      (POOL_LABEL[pool] || pool) + ' · ' + list.length + ' 题顺序',
+      { kind: pool === 'quiz' ? 'random' : pool, pool: pool, key: pool + '-all' });
+  }
+  function activateSession(s) {
+    if (!s) return;
+    state.sessions[s.key] = s;
+    state.session = s;
+    s.updatedAt = Date.now();
+    save();
+    go('#/practice');
   }
   function startSession(ids, title, opts) {
     opts = opts || {};
     ids = (ids || []).filter(function (id) { return byId.has(id); });
     if (!ids.length) { toast('这里还没有题'); return; }
-    var cur = state.session;
-    // 同一题池再次点入口 = 继续上次，绝不覆盖已答进度（顺序/随机/背题切换都一样）。
-    // 错题/未做/收藏这类题池会随记录变化，同 kind 也视为继续。
+    var pool = opts.pool || poolOfIds(ids, opts.kind);
+    var key = opts.key || sessionKeyFor(ids, opts.kind, pool);
+    state.sessions = state.sessions || {};
+    var cur = state.sessions[key];
+    // 同一子池再次点入口 = 继续该子池上次（顺序/随机/背题切换都一样），
+    // 其他题池/子池的会话原样保留，绝不互相覆盖，也不再弹跨池确认。
     if (cur && cur.ids.length && !opts.fresh && opts.kind !== 'again') {
       var curSet = {};
       cur.ids.forEach(function (id) { curSet[id] = true; });
@@ -539,17 +663,10 @@
       if (samePool || sameKindPool) {
         if (!cur.exam) cur.study = !!opts.study;
         if (title) cur.title = title;
-        save();
-        go('#/quiz');
+        activateSession(cur);
         return;
       }
-      // 换到别的题池会丢掉当前未刷完一组的位置，先确认；做题记录本身不会丢。
-      if ((sessionAnsweredCount(cur) > 0 || cur.idx > 0) && typeof window.confirm === 'function') {
-        if (!window.confirm('你还有一组没刷完：「' + cur.title + '」已答 ' + sessionAnsweredCount(cur) + '/' + cur.ids.length + ' 题。开始新一组后，这组的位置会清掉（已答记录保留）。确定开始新一组？取消则继续上次。')) {
-          go('#/quiz');
-          return;
-        }
-      }
+      // 同 key 但题集已变化（如错题本增减）：只更新这一组，其他池不动。
     }
     // 新建会话时把以前做过的题从 records 恢复进来，并跳到第一道未做题，
     // 这样即使会话被清掉/换设备同步回来，也不用从头重刷全部。
@@ -565,66 +682,71 @@
         answered[id] = true;
       } else if (firstOpen < 0) firstOpen = i;
     });
-    state.session = {
+    var newSes = {
       ids: ids.slice(),
       idx: opts.idx != null ? clamp(Number(opts.idx) || 0, 0, ids.length - 1)
         : (firstOpen >= 0 ? firstOpen : ids.length - 1),
       title: title || '自测',
       kind: opts.kind || 'custom',
+      pool: pool,
+      key: key,
       study: !!opts.study,
       answers: answers,
       answered: answered,
       drafts: {},
       exam: !!opts.exam,
       deadline: opts.exam ? Date.now() + 60 * 60 * 1000 : null,
-      startedAt: Date.now()
+      startedAt: Date.now(),
+      updatedAt: Date.now()
     };
+    state.sessions[key] = newSes;
+    state.session = newSes;
     save();
-    go('#/quiz');
+    go('#/practice');
   }
   function startChapterQuiz(ci) {
     var ids = QUIZ.filter(function (q) { return q.ch === ci; }).map(function (q) { return q.id; });
     if (!ids.length) { toast('这一章还没有自测题'); return; }
-    startSession(shuffle(ids), '第 ' + ci + ' 章 · ' + chByI.get(ci).tab, { kind: 'chapter' });
+    startSession(shuffle(ids), '第 ' + ci + ' 章 · ' + chByI.get(ci).tab, { kind: 'chapter', pool: 'quiz', key: 'quiz-chapter-' + ci });
   }
   function startChapterStudy(ci) {
     var ids = QUIZ.filter(function (q) { return q.ch === ci; }).map(function (q) { return q.id; });
     if (!ids.length) { toast('这一章还没有自测题'); return; }
-    startSession(shuffle(ids), '第 ' + ci + ' 章 · 看答案背题', { kind: 'chapter', study: true });
+    startSession(shuffle(ids), '第 ' + ci + ' 章 · 看答案背题', { kind: 'chapter', study: true, pool: 'quiz', key: 'quiz-chapter-' + ci });
   }
   function startWrong() {
     var ids = wrongIds();
     if (!ids.length) { toast('错题本是空的，先做几题吧'); return; }
-    startSession(shuffle(ids), '错题本 · 连对 2 次移出', { kind: 'wrong' });
+    startSession(shuffle(ids), '错题本 · 连对 2 次移出', { kind: 'wrong', pool: 'wrong', key: 'wrong' });
   }
   function startUnseen() {
     var ids = unseenIds();
     if (!ids.length) { toast('没有未做过的题了'); return; }
-    startSession(shuffle(ids), '只刷未做过的', { kind: 'unseen' });
+    startSession(shuffle(ids), '只刷未做过的', { kind: 'unseen', pool: 'quiz', key: 'quiz-unseen' });
   }
   function startStars() {
     var ids = starIds();
     if (!ids.length) { toast('还没有收藏题目'); return; }
-    startSession(ids.slice(), '收藏题目', { kind: 'star' });
+    startSession(ids.slice(), '收藏题目', { kind: 'star', pool: 'star', key: 'star' });
   }
   function startDiff(diff) {
     var ids = QUIZ.filter(function (q) { return q.diff === diff; }).map(function (q) { return q.id; });
     if (!ids.length) { toast('这个难度还没有题'); return; }
-    startSession(shuffle(ids), DIFF_LABEL[diff] + '专项训练', { kind: 'diff' });
+    startSession(shuffle(ids), DIFF_LABEL[diff] + '专项训练', { kind: 'diff', pool: 'quiz', key: 'quiz-diff-' + diff });
   }
   function startExt() {
     var ids = QUIZ.filter(isExt).map(function (q) { return q.id; });
     if (!ids.length) { toast('还没有拓展题'); return; }
-    startSession(shuffle(ids), '拓展练习（超 PPT 范围 · 期末模拟不含）', { kind: 'ext' });
+    startSession(shuffle(ids), '拓展练习（超 PPT 范围 · 期末模拟不含）', { kind: 'ext', pool: 'quiz', key: 'quiz-ext' });
   }
   function startKey() {
     var ids = QUIZ.filter(isKeyQuestion).map(function (q) { return q.id; });
-    startSession(shuffle(ids), '重点知识专项（核心/重点章 B/C 级）', { kind: 'key' });
+    startSession(shuffle(ids), '重点知识专项（核心/重点章 B/C 级）', { kind: 'key', pool: 'quiz', key: 'quiz-key' });
   }
   function startKp(kp) {
     var ids = QUIZ.filter(function (q) { return q.kp === kp; }).map(function (q) { return q.id; });
     if (!ids.length) { toast('这个知识点还没有题'); return; }
-    startSession(shuffle(ids), '知识点 · ' + kp, { kind: 'kp' });
+    startSession(shuffle(ids), '知识点 · ' + kp, { kind: 'kp', pool: 'quiz', key: 'quiz-kp-' + kp });
   }
   function startExam() {
     // 模拟期末：50 题，按章题量比例分层抽样，60 分钟，交卷统一判分记入；默认排除拓展题（超 PPT 范围）
@@ -640,7 +762,7 @@
       picked = picked.concat(rest.slice(0, target - picked.length));
     }
     picked = shuffle(picked).slice(0, target);
-    startSession(picked, '模拟期末考试（' + picked.length + ' 题 · 60 分钟）', { kind: 'exam', exam: true });
+    startSession(picked, '模拟期末考试（' + picked.length + ' 题 · 60 分钟）', { kind: 'exam', exam: true, pool: 'quiz', key: 'quiz-exam' });
   }
   function finishSession() {
     var s = state.session; if (!s) return;
@@ -652,8 +774,9 @@
     }
     state.lastGroup = {
       ids: s.ids.slice(), title: s.title, study: !!s.study,
-      answers: s.study ? {} : s.answers
+      answers: s.study ? {} : s.answers, key: s.key, pool: s.pool, kind: s.kind
     };
+    if (state.sessions) delete state.sessions[s.key];
     state.session = null;
     save();
     go('#/summary');
@@ -779,7 +902,7 @@
   }
   function setActiveNav(path) {
     var map = {
-      '/home': 'home', '/learn': 'learn', '/compare': 'compare', '/quiz': 'quiz', '/summary': 'quiz',
+      '/home': 'home', '/learn': 'learn', '/compare': 'compare', '/quiz': 'quiz', '/practice': 'quiz', '/summary': 'quiz',
       '/wrong': 'wrong', '/report': 'report', '/recall': 'learn', '/quick': 'home', '/search': 'search',
       '/recite': 'recite', '/xuexitong': 'xxt', '/yati': 'yati', '/xuetong2': 'xuetong2',
       '/settings': 'settings'
@@ -991,6 +1114,7 @@
     QUIZ.forEach(function (q) { if (diffCount[q.diff] != null) diffCount[q.diff]++; });
     var keyCount = QUIZ.filter(isKeyQuestion).length;
     var actions = '<div class="quiz-actions">' +
+      '<button type="button" class="btn primary" style="background:#047857;color:#fff;font-weight:800" data-act="continue-pool" data-pool="quiz">▶ 继续上次刷题（PPT 自测 · ' + poolStatText(QUIZ) + '）</button>' +
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
       '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 只考 PPT 自测）</button>' +
       '<a class="btn" href="#/xuexitong">学习通里的题（' + XXT_QUIZ.length + ' 道）</a>' +
@@ -1030,7 +1154,7 @@
         '</div>' +
       '</div>';
     }).join('');
-    return head + resumeBannerHtml() + panel + actions + '<div class="section-title"><h2>按章节</h2><span>想先补哪章就点哪章</span></div>' +
+    return head + resumeBannerHtml('quiz') + panel + actions + kindSectionsHtml('quiz', QUIZ) + '<div class="section-title"><h2>按章节</h2><span>想先补哪章就点哪章</span></div>' +
       '<div class="quiz-ch-list">' + rows + '</div>';
   }
 
@@ -1241,7 +1365,7 @@
             '<span class="wi-go">' + icon('right') + '</span></button>';
         }).join('')
       : '<div class="empty small">' + (tab === 'star' ? '还没有收藏题目。做题时点一下右上角的『收藏』。' : '错题本是空的。做几道 PPT 自测、押题或学习通里的题，答错的会自动进来。') + '</div>';
-    return head + tabs + actions + '<div class="wrong-list">' + items + '</div>' +
+    return head + resumeBannerHtml(tab) + tabs + actions + '<div class="wrong-list">' + items + '</div>' +
       '<p class="home-foot">错题按每题最近一次作答的状态维护 · PPT 自测 + 押题 + 学习通里的题共用</p>';
   }
 
@@ -1608,7 +1732,7 @@
       app: 'pharmacology-review', version: VERSION, exportedAt: new Date().toISOString(),
       records: state.records, cards: state.cards, visited: state.visited, stars: state.stars,
       recite: { log: state.recite.log },
-      lastChapter: state.lastChapter, daily: state.daily, settings: state.settings, lastGroup: state.lastGroup
+      lastChapter: state.lastChapter, daily: state.daily, settings: state.settings, lastGroup: state.lastGroup, session: state.session, sessions: state.sessions
     };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
@@ -1631,7 +1755,7 @@
         var keep = state.settings;
         var s = normalizeState(raw);
         if (!raw.settings) s.settings = keep;
-        s.session = null; s.recall = null; s.recite.session = null;
+        s.session = null; s.sessions = {}; s.recall = null; s.recite.session = null;
         state = s;
         save(); applySettings(); render();
         toast('记录已导入');
@@ -1702,15 +1826,17 @@
     var yDone = yquiz.filter(function (q) { return state.records[q.id]; }).length;
     var yGood = yquiz.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
     var gs = yatiGroups();
-    return resumeBannerHtml() + '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">押题专区 · 与 PPT 自测分开计</span><h1>药理学 · 期末押题</h1>' +
+    return resumeBannerHtml('yati') + '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">押题专区 · 与 PPT 自测分开计</span><h1>药理学 · 期末押题</h1>' +
       '<p>医考帮临床期末题库 + 平时作业 / 测验押题：按老师最后一课录音重点 PPT 的 7 组考点蒸馏出 240 道（单选 200 + 多选 40），另有 PPT 自测 12 道简答。选择题不保证原题重现，每题带来源、押题理由与解析。</p></div>' +
       '<div class="yati-jump">' +
+        '<button type="button" class="hot" style="grid-column:1/-1;background:#047857;color:#fff" data-act="continue-pool" data-pool="yati">▶ 继续上次刷题（押题 · ' + poolStatText(yquiz) + '）</button>' +
         '<button type="button" class="hot" data-act="start-yati" style="grid-column:1/-1">🎲 押题 240 随机刷<small>已做 ' + yDone + ' / ' + yquiz.length + ' 题 · 答对 ' + yGood + '</small></button>' +
         '<button type="button" data-act="start-yati-order">📋 顺序刷<small>按 7 组考点顺序</small></button>' +
         '<button type="button" data-act="start-yati-study">👀 背题模式<small>直接看答案和解析</small></button>' +
         '<button type="button" data-act="yati-jump" data-to="yati-short">📝 简答 12<small>PPT P43–44 自测原题</small></button>' +
         '<button type="button" data-act="yati-jump" data-to="yati-groups">🧭 按考点组刷<small>7 组 · 挑一组开始</small></button>' +
       '</div>' +
+      kindSectionsHtml('yati', yquiz) +
       '<div class="section-title yati-sec" id="yati-short"><h2>📝 简答自测 12（PPT P43–44）</h2><span>先自己说要点，再展开对照答案</span></div>' + yatiCards(YATI.short || [], '简答') +
       '<div class="section-title yati-sec" id="yati-groups"><h2>按考点组刷</h2><span>7 组 · 点一组开始</span></div>' +
       '<div class="quiz-actions">' + gs.map(function (g) { return '<button type="button" class="btn small" data-act="start-yati-group" data-group="' + esc(g.name) + '">' + esc(g.name) + '（' + g.n + '）</button>'; }).join('') + '</div>' +
@@ -1733,7 +1859,7 @@
       '<h1>学习通里的题</h1>' +
       '<p>来自学习通《药理学习通.docx》里的 ' + secTotal + ' 组题，共 <b>' + roll.total + '</b> 道：单选 ' + singleTotal + '、多选 ' + multiTotal + '，下面可以<b>单选、多选分开刷</b>。这些是<b>学习通里的题</b>，和 PPT 自编题、押题题库分开统计。</p>' +
       '<div class="xxt-hero-actions">' +
-        '<button type="button" class="btn xxt-main" style="background:#047857;color:#fff;font-weight:800" data-act="xxt-continue">▶ 继续上次刷题' + (roll.done ? '（已做 ' + roll.done + '/' + roll.total + '）' : '') + '</button>' +
+        '<button type="button" class="btn xxt-main" style="background:#047857;color:#fff;font-weight:800" data-act="continue-pool" data-pool="xxt">▶ 继续上次刷题' + (roll.done ? '（已做 ' + roll.done + '/' + roll.total + '）' : '') + '</button>' +
         '<button type="button" class="btn xxt-main" data-act="xxt-start">随机刷全部（' + roll.total + '）</button>' +
         '<button type="button" class="btn xxt-ghost" data-act="xxt-order">按学习通原顺序刷</button>' +
         '<button type="button" class="btn xxt-ghost" data-act="xxt-study">背题模式 · 看答案</button>' +
@@ -1793,7 +1919,7 @@
       '<p>这些是<b>学习通里的题</b>，不是 PPT 自编题，也不属于 240 道押题；PPT 自测与模拟考试仍只统计 PPT 自测，学习通题的进度单独统计。</p>' +
       '<div class="xxt-cross"><a class="btn small ghost" href="#/quiz">← PPT 自测（' + QUIZ.length + '）</a><a class="btn small ghost" href="#/yati">押题专区（' + (YATI.quiz || []).length + '）</a><a class="btn small ghost" href="#/wrong">错题本</a></div>' +
     '</div>';
-    return resumeBannerHtml() + hero + panel + kinds + list + about;
+    return resumeBannerHtml('xxt') + hero + panel + kinds + list + about;
   }
 
   // ---------- 学习通2（单选/多选分开，独立题池） ----------
@@ -1803,8 +1929,14 @@
       var good = list.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
       return '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good;
     }
-    return resumeBannerHtml() + '<div class="yati-head" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7 60%,#10b981);color:#022c22"><span class="yb-tag" style="display:inline-block;background:#022c22;color:#a7f3d0;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">学习通2 · 与 PPT 自测 / 押题分开计</span><h1 style="color:#022c22">药理学 · 学习通2</h1>' +
+    return resumeBannerHtml('xt2') + '<div class="yati-head" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7 60%,#10b981);color:#022c22"><span class="yb-tag" style="display:inline-block;background:#022c22;color:#a7f3d0;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">学习通2 · 与 PPT 自测 / 押题分开计</span><h1 style="color:#022c22">药理学 · 学习通2</h1>' +
       '<p style="color:#022c22">学习通2 练习题共 353 道：单选题 244、多选题 109，分开刷。每题带答案和详细解析（正确答案 / 核心机制 / 逐项分析 / 记忆点）。题干选项照原文档，答案按学习通教师批阅逐题核对，解析为本站根据批阅答案整理。</p></div>' +
+      '<div class="yati-jump">' +
+        '<button type="button" class="hot" style="grid-column:1/-1;background:#047857;color:#fff" data-act="continue-pool" data-pool="xt2">▶ 继续上次刷题（学习通2 · ' + poolStatText(XT2Q) + '）</button>' +
+        '<button type="button" data-act="start-pool-all" data-pool="xt2" data-mode="random">🎲 随机刷全部（353）</button>' +
+        '<button type="button" data-act="start-pool-all" data-pool="xt2" data-mode="order">📋 按原顺序刷全部</button>' +
+        '<button type="button" data-act="start-pool-all" data-pool="xt2" data-mode="study">👀 背题模式 · 看答案</button>' +
+      '</div>' +
       '<div class="section-title"><h2>单选题（244）</h2><span>' + stat(XT2.single || []) + '</span></div>' +
       '<div class="yati-jump">' +
         '<button type="button" class="hot" data-act="start-xt2" data-kind="single" data-mode="order">📋 单选顺序刷<small>' + stat(XT2.single || []) + '</small></button>' +
@@ -1838,7 +1970,12 @@
         if (c) title = c.title + ' · 对比速记';
         break;
       case '/quiz':
-        if (state.session) { html = viewQuiz(); title = '自测 · ' + state.session.title; }
+        // 自测页恒为 PPT 自测入口（只显示本池继续卡），答题在 /practice，
+        // 避免别的题池会话占着自测页串进来。
+        html = viewQuizHub(); title = '自测刷题 · 药理学';
+        break;
+      case '/practice':
+        if (state.session) { html = viewQuiz(); title = (POOL_LABEL[state.session.pool] || '刷题') + ' · ' + state.session.title; }
         else { html = viewQuizHub(); title = '自测刷题 · 药理学'; }
         break;
       case '/xuexitong': html = viewXuexitong(); title = '学习通里的题 · 药理学'; break;
@@ -1858,7 +1995,7 @@
     document.title = title;
     document.body.dataset.view = route.path.slice(1);
     document.body.classList.toggle('focus-mode',
-      (route.path === '/quiz' && !!state.session) ||
+      (route.path === '/practice' && !!state.session) ||
       (route.path === '/recall' && !!state.recall && !state.recall.finished) ||
       (route.path === '/recite' && !!state.recite.session && !state.recite.session.finished));
     APP.innerHTML = html;
@@ -1899,9 +2036,12 @@
     var ds = el.dataset;
     switch (act) {
       case 'to-home': go('#/home'); break;
-      case 'resume': go('#/quiz'); break;
-      case 'restart-session': { var rs = state.session; if (!rs) break; if (typeof window.confirm === 'function' && !window.confirm('重新开始本组？本组已答位置会清掉，做题记录保留。')) break; startSession(rs.ids.slice(), rs.title, { kind: rs.kind, study: rs.study, exam: rs.exam, fresh: true, noPrefill: true }); break; }
-      case 'start-all': startSession(shuffle(QUIZ.map(function (q) { return q.id; })), '全部随机自测', { kind: 'random' }); break;
+      case 'resume': { var rkey = ds.key || (state.session && state.session.key); var rSes = (state.sessions && state.sessions[rkey]) || state.session; if (rSes) activateSession(rSes); break; }
+      case 'continue-pool': continuePool(ds.pool); break;
+      case 'start-pool-all': { var paList = poolList(ds.pool); var paIds = paList.map(function (q) { return q.id; }); if (ds.mode === 'random') paIds = shuffle(paIds); startSession(paIds, (POOL_LABEL[ds.pool] || ds.pool) + ' · ' + paList.length + ' 题' + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: ds.pool, pool: ds.pool, key: ds.pool + '-all', study: ds.mode === 'study' }); break; }
+      case 'start-pool-kind': { var pkMulti = ds.kind === 'multi'; var pkList = poolList(ds.pool).filter(function (q) { return isMulti(q) === pkMulti; }); var pkIds = pkList.map(function (q) { return q.id; }); if (ds.mode === 'random') pkIds = shuffle(pkIds); startSession(pkIds, (POOL_LABEL[ds.pool] || ds.pool) + ' · ' + (pkMulti ? '多选题' : '单选题') + ' ' + pkList.length + ' 题' + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: ds.pool, pool: ds.pool, key: ds.pool + '-' + ds.kind, study: ds.mode === 'study' }); break; }
+      case 'restart-session': { var rs = (state.sessions && state.sessions[ds.key]) || state.session; if (!rs) break; if (typeof window.confirm === 'function' && !window.confirm('重新开始本组？只清这一组的位置，其他题池进度保留，做题记录保留。')) break; startSession(rs.ids.slice(), rs.title, { kind: rs.kind, pool: rs.pool, key: rs.key, study: rs.study, exam: rs.exam, fresh: true, noPrefill: true }); break; }
+      case 'start-all': startSession(shuffle(QUIZ.map(function (q) { return q.id; })), '全部随机自测', { kind: 'random', pool: 'quiz', key: 'quiz-all' }); break;
       case 'start-unseen': startUnseen(); break;
       case 'start-wrong': startWrong(); break;
       case 'start-star': startStars(); break;
@@ -1909,23 +2049,23 @@
       case 'start-key': startKey(); break;
       case 'start-exam': startExam(); break;
       case 'start-ext': startExt(); break;
-      case 'start-yati': startSession(shuffle((YATI.quiz||[]).map(function(q){return q.id;})), '押题 ' + (YATI.quiz||[]).length + ' 随机', { kind: 'yati' }); break;
-      case 'start-yati-order': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 顺序', { kind: 'yati' }); break;
+      case 'start-yati': startSession(shuffle((YATI.quiz||[]).map(function(q){return q.id;})), '押题 ' + (YATI.quiz||[]).length + ' 随机', { kind: 'yati', pool: 'yati', key: 'yati-all' }); break;
+      case 'start-yati-order': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 顺序', { kind: 'yati', pool: 'yati', key: 'yati-all' }); break;
       case 'yati-jump': { var t=document.getElementById(ds.to); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); break; }
-      case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 背题', { kind: 'yati', study: true }); break;
-      case 'start-xt2': { var xl = (ds.kind === 'multi' ? (XT2.multi || []) : (XT2.single || [])); var xids = xl.map(function (q) { return q.id; }); if (ds.mode === 'random') xids = shuffle(xids); startSession(xids, '学习通2 · ' + (ds.kind === 'multi' ? '多选题' : '单选题') + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xuetong2', study: ds.mode === 'study' }); break; }
-      case 'start-yati-group': { var gq=(YATI.quiz||[]).filter(function(q){return (q.group||'其他')===ds.group;}); startSession(shuffle(gq.map(function(q){return q.id;})), '押题 · ' + ds.group, { kind: 'yati' }); break; }
-      case 'xxt-continue': { var cs = state.session; var csIsXxt = cs && cs.ids.length && cs.ids.every(function (id) { var cq = byId.get(id); return cq && cq.xxt; }); if (csIsXxt) { go('#/quiz'); } else { startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); } break; }
-      case 'xxt-start': startSession(shuffle(XXT_QUIZ.map(function(q){return q.id;})), '学习通 · ' + XXT_QUIZ.length + ' 题随机', { kind: 'xxt' }); break;
-      case 'xxt-order': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); break;
-      case 'xxt-study': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题背题', { kind: 'xxt', study: true }); break;
-      case 'xxt-start-kind': { var kMulti = ds.kind === 'multi'; var kList = XXT_QUIZ.filter(function (q) { return isMulti(q) === kMulti; }); var kIds = kList.map(function (q) { return q.id; }); if (ds.mode === 'random') kIds = shuffle(kIds); startSession(kIds, '学习通 · ' + (kMulti ? '多选题' : '单选题') + ' ' + kList.length + ' 题' + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xxt', study: ds.mode === 'study' }); break; }
-      case 'xxt-start-sec': { var xs=XXT_SEC[ds.sec]; if(!xs)break; var xids=XXT_QUIZ.filter(function(q){return q.sec===xs.i;}).map(function(q){return q.id;}); startSession(shuffle(xids), '学习通 · ' + xs.title, { kind: 'xxt' }); break; }
-      case 'xxt-study-sec': { var xs2=XXT_SEC[ds.sec]; if(!xs2)break; var xids2=XXT_QUIZ.filter(function(q){return q.sec===xs2.i;}).map(function(q){return q.id;}); startSession(xids2, '学习通 · ' + xs2.title + ' · 背题', { kind: 'xxt', study: true }); break; }
+      case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 背题', { kind: 'yati', pool: 'yati', key: 'yati-all', study: true }); break;
+      case 'start-xt2': { var xl = (ds.kind === 'multi' ? (XT2.multi || []) : (XT2.single || [])); var xids = xl.map(function (q) { return q.id; }); if (ds.mode === 'random') xids = shuffle(xids); startSession(xids, '学习通2 · ' + (ds.kind === 'multi' ? '多选题' : '单选题') + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xuetong2', pool: 'xt2', key: 'xt2-' + ds.kind, study: ds.mode === 'study' }); break; }
+      case 'start-yati-group': { var gq=(YATI.quiz||[]).filter(function(q){return (q.group||'其他')===ds.group;}); startSession(shuffle(gq.map(function(q){return q.id;})), '押题 · ' + ds.group, { kind: 'yati', pool: 'yati', key: 'yati-group-' + ds.group }); break; }
+      case 'xxt-continue': continuePool('xxt'); break;
+      case 'xxt-start': startSession(shuffle(XXT_QUIZ.map(function(q){return q.id;})), '学习通 · ' + XXT_QUIZ.length + ' 题随机', { kind: 'xxt', pool: 'xxt', key: 'xxt-all' }); break;
+      case 'xxt-order': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt', pool: 'xxt', key: 'xxt-all' }); break;
+      case 'xxt-study': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题背题', { kind: 'xxt', pool: 'xxt', key: 'xxt-all', study: true }); break;
+      case 'xxt-start-kind': { var kMulti = ds.kind === 'multi'; var kList = XXT_QUIZ.filter(function (q) { return isMulti(q) === kMulti; }); var kIds = kList.map(function (q) { return q.id; }); if (ds.mode === 'random') kIds = shuffle(kIds); startSession(kIds, '学习通 · ' + (kMulti ? '多选题' : '单选题') + ' ' + kList.length + ' 题' + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xxt', pool: 'xxt', key: 'xxt-' + ds.kind, study: ds.mode === 'study' }); break; }
+      case 'xxt-start-sec': { var xs=XXT_SEC[ds.sec]; if(!xs)break; var xids=XXT_QUIZ.filter(function(q){return q.sec===xs.i;}).map(function(q){return q.id;}); startSession(shuffle(xids), '学习通 · ' + xs.title, { kind: 'xxt', pool: 'xxt', key: 'xxt-sec-' + xs.i }); break; }
+      case 'xxt-study-sec': { var xs2=XXT_SEC[ds.sec]; if(!xs2)break; var xids2=XXT_QUIZ.filter(function(q){return q.sec===xs2.i;}).map(function(q){return q.id;}); startSession(xids2, '学习通 · ' + xs2.title + ' · 背题', { kind: 'xxt', pool: 'xxt', key: 'xxt-sec-' + xs2.i, study: true }); break; }
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
       case 'start-kp-name': startKp(ds.kp); break;
       case 'submit-multi': submitMulti(); break;
-      case 'start-one': startSession([ds.id], '单题练习', { kind: 'single' }); break;
+      case 'start-one': { var oneQ = byId.get(ds.id); startSession([ds.id], '单题练习', { kind: 'single', pool: poolOfQuestion(oneQ), key: 'single-' + ds.id }); break; }
       case 'start-chapter-quiz': startChapterQuiz(Number(ds.ch)); break;
       case 'start-chapter-study': startChapterStudy(Number(ds.ch)); break;
       case 'start-chapter-recall': startRecall({ ch: Number(ds.ch) }); break;
@@ -1935,12 +2075,12 @@
       case 'opt': pickOption(Number(ds.k)); break;
       case 'prev': {
         var s1 = state.session; if (!s1 || s1.idx <= 0) break;
-        s1.idx--; save(); render(); break;
+        s1.idx--; s1.updatedAt = Date.now(); save(); render(); break;
       }
       case 'next': {
         var s2 = state.session; if (!s2) break;
         if (s2.idx >= s2.ids.length - 1) finishSession();
-        else { s2.idx++; save(); render(); window.scrollTo(0, 0); }
+        else { s2.idx++; s2.updatedAt = Date.now(); save(); render(); window.scrollTo(0, 0); }
         break;
       }
       case 'star': {
@@ -1955,30 +2095,30 @@
       case 'jump': {
         var s3 = state.session; if (!s3) break;
         var j = Number(ds.idx);
-        if (isFinite(j) && j >= 0 && j < s3.ids.length) { s3.idx = j; save(); closeSheet(); render(); window.scrollTo(0, 0); }
+        if (isFinite(j) && j >= 0 && j < s3.ids.length) { s3.idx = j; s3.updatedAt = Date.now(); save(); closeSheet(); render(); window.scrollTo(0, 0); }
         break;
       }
       case 'mode-quiz': {
         var s4 = state.session; if (!s4) break;
-        s4.study = false; save(); render(); break;
+        s4.study = false; s4.updatedAt = Date.now(); save(); render(); break;
       }
       case 'mode-study': {
         var s5 = state.session; if (!s5) break;
-        s5.study = true; save(); render(); break;
+        s5.study = true; s5.updatedAt = Date.now(); save(); render(); break;
       }
       case 'summary-quiz': {
         var g = state.lastGroup; if (!g) break;
-        startSession(g.ids.slice(), g.title, { kind: 'again' }); break;
+        startSession(g.ids.slice(), g.title, { kind: 'again', pool: g.pool || poolOfIds(g.ids), key: g.key || sessionKeyFor(g.ids, g.kind, g.pool || poolOfIds(g.ids)) }); break;
       }
       case 'summary-again': {
         var g2 = state.lastGroup; if (!g2) break;
-        startSession(g2.ids.slice(), g2.title + ' · 再来一遍', { kind: 'again', study: g2.study }); break;
+        startSession(g2.ids.slice(), g2.title + ' · 再来一遍', { kind: 'again', study: g2.study, pool: g2.pool || poolOfIds(g2.ids), key: g2.key || sessionKeyFor(g2.ids, g2.kind, g2.pool || poolOfIds(g2.ids)) }); break;
       }
       case 'summary-wrong': {
         var g3 = state.lastGroup; if (!g3) break;
         var bids = g3.ids.filter(function (id) { return g3.answers[id] && !g3.answers[id].correct; });
         if (!bids.length) { toast('本组没有错题'); break; }
-        startSession(bids, g3.title + ' · 本组错题', { kind: 'again' }); break;
+        startSession(bids, g3.title + ' · 本组错题', { kind: 'again', pool: 'wrong', key: 'wrong' }); break;
       }
       case 'recall-reveal': {
         var r1 = state.recall; if (!r1 || r1.finished) break;
@@ -2037,7 +2177,7 @@
     if (e.key === 'Escape') { closeSheet(); return; }
     if (typing) return;
     var route = parseHash();
-    if (route.path === '/quiz' && state.session) {
+    if (route.path === '/practice' && state.session) {
       var s = state.session;
       if (/^[1-5]$/.test(e.key) || /^[a-eA-E]$/.test(e.key)) {
         var k = /^[1-5]$/.test(e.key) ? Number(e.key) - 1 : 'abcde'.indexOf(e.key.toLowerCase());
@@ -2045,8 +2185,8 @@
         if (q && k >= 0 && k < q.options.length && !s.study && !s.answered[q.id]) { e.preventDefault(); pickOption(k); }
         return;
       }
-      if (e.key === 'ArrowLeft') { if (s.idx > 0) { s.idx--; save(); render(); } e.preventDefault(); return; }
-      if (e.key === 'ArrowRight') { if (s.idx >= s.ids.length - 1) finishSession(); else { s.idx++; save(); render(); window.scrollTo(0, 0); } e.preventDefault(); return; }
+      if (e.key === 'ArrowLeft') { if (s.idx > 0) { s.idx--; s.updatedAt = Date.now(); save(); render(); } e.preventDefault(); return; }
+      if (e.key === 'ArrowRight') { if (s.idx >= s.ids.length - 1) finishSession(); else { s.idx++; s.updatedAt = Date.now(); save(); render(); window.scrollTo(0, 0); } e.preventDefault(); return; }
     } else if (route.path === '/recite' && state.recite.session && !state.recite.session.finished) {
       var rsc = state.recite.session;
       var onReciteControl = e.target && e.target.closest && e.target.closest('button, a');

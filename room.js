@@ -14,7 +14,7 @@ window.StudyRoom = (() => {
     let html='<div class="room"><div class="study-main"><div class="r-title"><div><small>'+en+'</small><h1>'+title+'</h1></div>'+link('search','搜索考点　⌕')+'</div>';
     html+='<section class="lesson-cover"><div><small>'+(state.lastChapter?'继续学习':'从这里开始')+'　 /　 CH. '+num(c.i)+'</small><h2>'+esc(c.tab)+'</h2><p>'+esc(c.sub||c.title)+'</p>'+link('learn?ch='+c.i,(state.lastChapter?'继续精讲':'阅读精讲')+'　→')+'</div><div class="books" aria-hidden="true"><i></i><i></i><i></i><b>✳</b></div></section>';
     if(xxt)html+='<a class="xxt-strip" href="#/xuexitong"><span class="xxt-badge">学习通</span><span class="xxt-strip-main"><strong>学习通里的题 <b>'+xxt.total+'</b> 道</strong><small><span class="xxt-strip-meta">'+xxt.sections+' 组作业 / 测试 · </span>已做 '+xxt.done+' / '+xxt.total+' · 正确率 '+(xxt.done?xxt.acc+'%':'—')+'</small></span><span class="xxt-go">去刷题 →</span></a>';
-    if(session)html+='<a class="ongoing" href="#/quiz"><b>继续答题　'+esc(session.title)+'</b><span>'+(session.idx+1)+' / '+session.ids.length+'　→</span></a>';
+    if(session)html+='<a class="ongoing" href="#/'+(course==='yaoli'?'practice':'quiz')+'"><b>继续答题　'+esc(session.title)+'</b><span>'+(session.idx+1)+' / '+session.ids.length+'　→</span></a>';
     if(deck&&!deck.finished)html+='<a class="ongoing" href="#/recite"><b>继续背诵　'+esc(deck.title)+'</b><span>'+(deck.pos+1)+' / '+deck.ids.length+'　→</span></a>';
     html+='<div class="r-title"><h2>课程目录</h2><select id="course-filter" aria-label="筛选章节"><option value="all">全部章节</option><option value="unread">还没读过</option><option value="unanswered">自测未完成</option><option value="weak">有错题待练</option></select></div><div class="syllabus">';
     chapters.forEach(ch=>{
@@ -130,7 +130,7 @@ window.StudyRoom = (() => {
       };
     }
     if(path==='/learn')cleanup=learn(app);
-    if(path==='/quiz')quiz(app,state.session);
+    if(path==='/quiz'||path==='/practice')quiz(app,state.session);
     if(path==='/recite'){
       const front=app.querySelector('.recall-card:has([data-act="recite-reveal"])');
       if(front)front.onclick=e=>{
