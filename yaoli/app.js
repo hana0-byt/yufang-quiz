@@ -10,6 +10,8 @@
   var XXT = P.xuexitong || { meta: {}, sections: [], quiz: [] };
   var XXT_QUIZ = XXT.quiz || [];
   var XXT_SECTIONS = XXT.sections || [];
+  var XT2 = P.xuetong2 || { single: [], multi: [] };
+  var XT2Q = (XT2.single || []).concat(XT2.multi || []);
   var COMPARE = P.comparisons || [];
   var RECALL = P.recall || [];
   var QUICK = P.quick || [];
@@ -18,6 +20,7 @@
   QUIZ.forEach(function (q) { byId.set(q.id, q); });
   (YATI.quiz || []).forEach(function (q) { byId.set(q.id, q); });
   XXT_QUIZ.forEach(function (q) { byId.set(q.id, q); });
+  XT2Q.forEach(function (q) { byId.set(q.id, q); });
   var recallById = new Map();
   RECALL.forEach(function (c) { recallById.set(c.id, c); });
   var chByI = new Map();
@@ -62,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -89,8 +92,9 @@
   var TYPE_LABEL = { single: '单选题', multi: '多选题', judge: '判断题', case: '病例分析题', morph: '形态识别题', compare: '鉴别对比题', mechanism: '机制分析题' };
   var DIFF_LABEL = { A: 'A 基础记忆', B: 'B 理解应用', C: 'C 综合分析' };
   var KEY_CHAPTERS = [1, 2, 3, 4, 5, 6, 7];
-  var ALLQ = QUIZ.concat(YATI.quiz || []).concat(XXT_QUIZ);
+  var ALLQ = QUIZ.concat(YATI.quiz || []).concat(XXT_QUIZ).concat(XT2Q);
   var YATI_BANNER = '<a class="yati-banner" href="#/yati"><span class="yb-tag">期末押题 · 240 题</span><h2>药理押题专区</h2><p>医考帮题库 + 平时作业 / 测验押题：240 道（单选 200 + 多选 40）+ 简答 12 · PPT 自测 197 道另计</p><span class="yb-go">进入押题 →</span></a>';
+  var XT2_BANNER = '<a class=\"yati-banner\" style=\"background:linear-gradient(135deg,#a7f3d0,#10b981 55%,#0f766e);color:#022c22\" href=\"#/xuetong2\"><span class=\"yb-tag\" style=\"background:#022c22;color:#a7f3d0\">学习通2 · 353 题</span><h2 style=\"color:#022c22\">学习通2 练习题</h2><p style=\"color:#022c22\">单选 244 + 多选 109，分开刷 · 每题带答案和详细解析</p><span class=\"yb-go\" style=\"background:#022c22;color:#a7f3d0\">进入学习通2 →</span></a>';
   function isMulti(q) { return Array.isArray(q.answer); }
   function answerSet(q) { return isMulti(q) ? q.answer.slice() : [q.answer]; }
   function selSet(sel) { return Array.isArray(sel) ? sel.slice() : [sel]; }
@@ -716,7 +720,7 @@
     var map = {
       '/home': 'home', '/learn': 'learn', '/compare': 'compare', '/quiz': 'quiz', '/summary': 'quiz',
       '/wrong': 'wrong', '/report': 'report', '/recall': 'learn', '/quick': 'home', '/search': 'search',
-      '/recite': 'recite', '/xuexitong': 'xxt',
+      '/recite': 'recite', '/xuexitong': 'xxt', '/yati': 'yati', '/xuetong2': 'xuetong2',
       '/settings': 'settings'
     };
     var active = map[path] || '';
@@ -807,6 +811,7 @@
     return { total: total, done: done, acc: done ? Math.round(good / done * 100) : null };
   }
   function qChapterMeta(q) {
+    if (q.xuetong2) return '学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题');
     if (q.xxt) return '学习通 · ' + esc(q.kp || '');
     return '第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '');
   }
@@ -928,7 +933,7 @@
       '<button type="button" class="btn primary" data-act="start-all">' + icon('play') + '全章节随机练习（' + QUIZ.length + ' 题）</button>' +
       '<button type="button" class="btn" data-act="start-exam">' + icon('clipboard') + '模拟期末考试（50 题 · 60 分钟 · 只考 PPT 自测）</button>' +
       '<a class="btn" href="#/xuexitong">学习通里的题（' + XXT_QUIZ.length + ' 道）</a>' +
-      YATI_BANNER +
+      YATI_BANNER + XT2_BANNER +
       (QUIZ.filter(isExt).length ? '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' : '') +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
@@ -1096,7 +1101,7 @@
         multiBar +
         banner +
         (reveal ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
-        (reveal ? (q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，原文档未附解析</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
+        (reveal ? (q.xuetong2 ? '<p class="q-source">学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题') + ' · 答案解析为本站整理，以老师课件为准</p>' : q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，原文档未附解析</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
       '</article>' +
       '<div class="p-nav">' +
         '<button type="button" class="btn ghost" data-act="prev"' + (s.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
@@ -1710,6 +1715,30 @@
     return hero + panel + list + about;
   }
 
+  // ---------- 学习通2（单选/多选分开，独立题池） ----------
+  function viewXuetong2() {
+    function stat(list) {
+      var done = list.filter(function (q) { return state.records[q.id]; }).length;
+      var good = list.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
+      return '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good;
+    }
+    return '<div class="yati-head" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7 60%,#10b981);color:#022c22"><span class="yb-tag" style="display:inline-block;background:#022c22;color:#a7f3d0;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">学习通2 · 与 PPT 自测 / 押题分开计</span><h1 style="color:#022c22">药理学 · 学习通2</h1>' +
+      '<p style="color:#022c22">学习通2 练习题共 353 道：单选题 244、多选题 109，分开刷。每题带答案和详细解析（正确答案 / 核心机制 / 逐项分析 / 记忆点）。题干选项照原文档，答案解析为本站整理，以老师课件为准。</p></div>' +
+      '<div class="section-title"><h2>单选题（244）</h2><span>' + stat(XT2.single || []) + '</span></div>' +
+      '<div class="yati-jump">' +
+        '<button type="button" class="hot" data-act="start-xt2" data-kind="single" data-mode="order">📋 单选顺序刷<small>' + stat(XT2.single || []) + '</small></button>' +
+        '<button type="button" data-act="start-xt2" data-kind="single" data-mode="random">🎲 单选随机刷<small>打乱顺序</small></button>' +
+        '<button type="button" data-act="start-xt2" data-kind="single" data-mode="study">👀 单选背题<small>直接看答案解析</small></button>' +
+      '</div>' +
+      '<div class="section-title"><h2>多选题（109）</h2><span>' + stat(XT2.multi || []) + ' · 全对才得分</span></div>' +
+      '<div class="yati-jump">' +
+        '<button type="button" class="hot" data-act="start-xt2" data-kind="multi" data-mode="order">📋 多选顺序刷<small>' + stat(XT2.multi || []) + '</small></button>' +
+        '<button type="button" data-act="start-xt2" data-kind="multi" data-mode="random">🎲 多选随机刷<small>打乱顺序</small></button>' +
+        '<button type="button" data-act="start-xt2" data-kind="multi" data-mode="study">👀 多选背题<small>直接看答案解析</small></button>' +
+      '</div>' +
+      '<div class="panel" style="margin-top:16px"><p>做题记录、收藏和错题本与药理其他题池一并保存；学习通2 不计入 PPT 自测进度和模拟期末。</p></div>';
+  }
+
   // ---------- 渲染 ----------
   function render() {
     var route = parseHash();
@@ -1733,6 +1762,7 @@
         break;
       case '/xuexitong': html = viewXuexitong(); title = '学习通里的题 · 药理学'; break;
       case '/yati': html = viewYati(); title = '押题专区 · 药理学'; break;
+      case '/xuetong2': html = viewXuetong2(); title = '学习通2 · 药理学'; break;
       case '/summary': html = viewSummary(); title = '本组小结 · 药理学'; break;
       case '/wrong': html = viewWrong(route.params); title = '错题本 · 药理学'; break;
       case '/recall': html = viewRecall(); title = '主动回忆 · 药理学'; break;
@@ -1801,6 +1831,7 @@
       case 'start-yati-order': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 顺序', { kind: 'yati' }); break;
       case 'yati-jump': { var t=document.getElementById(ds.to); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); break; }
       case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 背题', { kind: 'yati', study: true }); break;
+      case 'start-xt2': { var xl = (ds.kind === 'multi' ? (XT2.multi || []) : (XT2.single || [])); var xids = xl.map(function (q) { return q.id; }); if (ds.mode === 'random') xids = shuffle(xids); startSession(xids, '学习通2 · ' + (ds.kind === 'multi' ? '多选题' : '单选题') + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xuetong2', study: ds.mode === 'study' }); break; }
       case 'start-yati-group': { var gq=(YATI.quiz||[]).filter(function(q){return (q.group||'其他')===ds.group;}); startSession(shuffle(gq.map(function(q){return q.id;})), '押题 · ' + ds.group, { kind: 'yati' }); break; }
       case 'xxt-start': startSession(shuffle(XXT_QUIZ.map(function(q){return q.id;})), '学习通 · ' + XXT_QUIZ.length + ' 题随机', { kind: 'xxt' }); break;
       case 'xxt-order': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); break;
