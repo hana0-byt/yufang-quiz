@@ -65,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.1';
+  var VERSION = '2.1.2';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -185,7 +185,14 @@
         var q = byId.get(id), r = raw.records[id];
         if (!q || !r || typeof r !== 'object') return;
         var sel = normSel(r.sel);
-        if (!validSel(q, sel)) return;
+        if (!validSel(q, sel)) {
+          // 老版迁移记录没有保存具体选项（sel 为空），但做过/错题标记要保留，
+          // 否则一刷新进度就被清掉。
+          if (Array.isArray(sel) && sel.length === 0 && (r.inWrong || r.mastered || typeof r.correct === 'boolean')) {
+            s.records[id] = { sel: [], correct: !!r.correct, streak: clamp(Number(r.streak) || 0, 0, 2), inWrong: !!r.inWrong, mastered: !!r.mastered };
+          }
+          return;
+        }
         s.records[id] = {
           sel: sel, correct: isCorrect(q, sel),
           streak: clamp(Number(r.streak) || 0, 0, 2),
@@ -501,18 +508,72 @@
   }
 
   // ---------- 会话 ----------
+  function sessionAnsweredCount(s) {
+    if (!s) return 0;
+    return s.ids.filter(function (id) { return s.answered && s.answered[id]; }).length;
+  }
+  function resumeBannerHtml() {
+    var s = state.session;
+    if (!s || !s.ids.length) return '';
+    var done = sessionAnsweredCount(s);
+    return '<div class="panel" style="border:2px solid #2e9e6b;margin:0 0 16px">' +
+      '<h2 style="margin:0 0 6px">继续上次：' + esc(s.title) + (s.study ? ' · 背题' : '') + '</h2>' +
+      '<p style="margin:0 0 12px">刷到第 ' + (clamp(s.idx, 0, s.ids.length - 1) + 1) + ' / ' + s.ids.length + ' 题 · 已答 ' + done + ' 题。退出页面进度也保留，点继续接着刷，不用重刷。</p>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+      '<button type="button" class="btn primary" data-act="resume">继续刷</button>' +
+      '<button type="button" class="btn ghost" data-act="restart-session">重新开始本组</button>' +
+      '</div></div>';
+  }
   function startSession(ids, title, opts) {
     opts = opts || {};
     ids = (ids || []).filter(function (id) { return byId.has(id); });
     if (!ids.length) { toast('这里还没有题'); return; }
+    var cur = state.session;
+    // 同一题池再次点入口 = 继续上次，绝不覆盖已答进度（顺序/随机/背题切换都一样）。
+    // 错题/未做/收藏这类题池会随记录变化，同 kind 也视为继续。
+    if (cur && cur.ids.length && !opts.fresh && opts.kind !== 'again') {
+      var curSet = {};
+      cur.ids.forEach(function (id) { curSet[id] = true; });
+      var samePool = cur.ids.length === ids.length && ids.every(function (id) { return curSet[id]; });
+      var sameKindPool = cur.kind === opts.kind && ['wrong', 'unseen', 'star', 'exam'].indexOf(opts.kind) >= 0;
+      if (samePool || sameKindPool) {
+        if (!cur.exam) cur.study = !!opts.study;
+        if (title) cur.title = title;
+        save();
+        go('#/quiz');
+        return;
+      }
+      // 换到别的题池会丢掉当前未刷完一组的位置，先确认；做题记录本身不会丢。
+      if ((sessionAnsweredCount(cur) > 0 || cur.idx > 0) && typeof window.confirm === 'function') {
+        if (!window.confirm('你还有一组没刷完：「' + cur.title + '」已答 ' + sessionAnsweredCount(cur) + '/' + cur.ids.length + ' 题。开始新一组后，这组的位置会清掉（已答记录保留）。确定开始新一组？取消则继续上次。')) {
+          go('#/quiz');
+          return;
+        }
+      }
+    }
+    // 新建会话时把以前做过的题从 records 恢复进来，并跳到第一道未做题，
+    // 这样即使会话被清掉/换设备同步回来，也不用从头重刷全部。
+    // 错题本/收藏/再来一遍/单题/模拟考试是故意重做，不预填。
+    var prefill = !opts.noPrefill && !opts.exam && !opts.study &&
+      ['wrong', 'star', 'again', 'single'].indexOf(opts.kind) < 0;
+    var answers = {}, answered = {}, firstOpen = -1;
+    ids.forEach(function (id, i) {
+      var r = prefill ? state.records[id] : null;
+      var q = byId.get(id);
+      if (r && q && validSel(q, normSel(r.sel))) {
+        answers[id] = { sel: normSel(r.sel), correct: isCorrect(q, normSel(r.sel)) };
+        answered[id] = true;
+      } else if (firstOpen < 0) firstOpen = i;
+    });
     state.session = {
       ids: ids.slice(),
-      idx: clamp(Number(opts.idx) || 0, 0, ids.length - 1),
+      idx: opts.idx != null ? clamp(Number(opts.idx) || 0, 0, ids.length - 1)
+        : (firstOpen >= 0 ? firstOpen : ids.length - 1),
       title: title || '自测',
       kind: opts.kind || 'custom',
       study: !!opts.study,
-      answers: {},
-      answered: {},
+      answers: answers,
+      answered: answered,
       drafts: {},
       exam: !!opts.exam,
       deadline: opts.exam ? Date.now() + 60 * 60 * 1000 : null,
@@ -830,7 +891,7 @@
     '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>';
 
 
-    return StudyRoom.home({chapters:CHAPTERS,state,esc,stats:chapterStats,cards:reciteStats,
+    return resumeBannerHtml() + StudyRoom.home({chapters:CHAPTERS,state,esc,stats:chapterStats,cards:reciteStats,
       roll:quizRollup(),wrong:wrongIds().map(function(id){var qq=byId.get(id);return qq && !qq.xxt ? qq.ch : null;}).filter(function(ch){return ch != null;}),days:last7(),
       chapter:learnDefaultChapter(),compares:COMPARE.length,
       xxt: xr.total ? {total:xr.total,sections:XXT_SECTIONS.length,done:xr.done,acc:xr.acc,inWrong:xr.inWrong} : null}) +
@@ -969,7 +1030,7 @@
         '</div>' +
       '</div>';
     }).join('');
-    return head + panel + actions + '<div class="section-title"><h2>按章节</h2><span>想先补哪章就点哪章</span></div>' +
+    return head + resumeBannerHtml() + panel + actions + '<div class="section-title"><h2>按章节</h2><span>想先补哪章就点哪章</span></div>' +
       '<div class="quiz-ch-list">' + rows + '</div>';
   }
 
@@ -1641,7 +1702,7 @@
     var yDone = yquiz.filter(function (q) { return state.records[q.id]; }).length;
     var yGood = yquiz.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
     var gs = yatiGroups();
-    return '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">押题专区 · 与 PPT 自测分开计</span><h1>药理学 · 期末押题</h1>' +
+    return resumeBannerHtml() + '<div class="yati-head"><span class="yb-tag" style="display:inline-block;background:#7c2d12;color:#ffedd5;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">押题专区 · 与 PPT 自测分开计</span><h1>药理学 · 期末押题</h1>' +
       '<p>医考帮临床期末题库 + 平时作业 / 测验押题：按老师最后一课录音重点 PPT 的 7 组考点蒸馏出 240 道（单选 200 + 多选 40），另有 PPT 自测 12 道简答。选择题不保证原题重现，每题带来源、押题理由与解析。</p></div>' +
       '<div class="yati-jump">' +
         '<button type="button" class="hot" data-act="start-yati" style="grid-column:1/-1">🎲 押题 240 随机刷<small>已做 ' + yDone + ' / ' + yquiz.length + ' 题 · 答对 ' + yGood + '</small></button>' +
@@ -1712,7 +1773,7 @@
       '<p>这些是<b>学习通里的题</b>，不是 PPT 自编题，也不属于 240 道押题；PPT 自测与模拟考试仍只统计 PPT 自测，学习通题的进度单独统计。</p>' +
       '<div class="xxt-cross"><a class="btn small ghost" href="#/quiz">← PPT 自测（' + QUIZ.length + '）</a><a class="btn small ghost" href="#/yati">押题专区（' + (YATI.quiz || []).length + '）</a><a class="btn small ghost" href="#/wrong">错题本</a></div>' +
     '</div>';
-    return hero + panel + list + about;
+    return resumeBannerHtml() + hero + panel + list + about;
   }
 
   // ---------- 学习通2（单选/多选分开，独立题池） ----------
@@ -1722,7 +1783,7 @@
       var good = list.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
       return '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good;
     }
-    return '<div class="yati-head" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7 60%,#10b981);color:#022c22"><span class="yb-tag" style="display:inline-block;background:#022c22;color:#a7f3d0;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">学习通2 · 与 PPT 自测 / 押题分开计</span><h1 style="color:#022c22">药理学 · 学习通2</h1>' +
+    return resumeBannerHtml() + '<div class="yati-head" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7 60%,#10b981);color:#022c22"><span class="yb-tag" style="display:inline-block;background:#022c22;color:#a7f3d0;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">学习通2 · 与 PPT 自测 / 押题分开计</span><h1 style="color:#022c22">药理学 · 学习通2</h1>' +
       '<p style="color:#022c22">学习通2 练习题共 353 道：单选题 244、多选题 109，分开刷。每题带答案和详细解析（正确答案 / 核心机制 / 逐项分析 / 记忆点）。题干选项照原文档，答案解析为本站整理，以老师课件为准。</p></div>' +
       '<div class="section-title"><h2>单选题（244）</h2><span>' + stat(XT2.single || []) + '</span></div>' +
       '<div class="yati-jump">' +
@@ -1819,6 +1880,7 @@
     switch (act) {
       case 'to-home': go('#/home'); break;
       case 'resume': go('#/quiz'); break;
+      case 'restart-session': { var rs = state.session; if (!rs) break; if (typeof window.confirm === 'function' && !window.confirm('重新开始本组？本组已答位置会清掉，做题记录保留。')) break; startSession(rs.ids.slice(), rs.title, { kind: rs.kind, study: rs.study, exam: rs.exam, fresh: true, noPrefill: true }); break; }
       case 'start-all': startSession(shuffle(QUIZ.map(function (q) { return q.id; })), '全部随机自测', { kind: 'random' }); break;
       case 'start-unseen': startUnseen(); break;
       case 'start-wrong': startWrong(); break;
