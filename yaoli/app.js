@@ -65,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.4';
+  var VERSION = '2.1.5';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -1162,7 +1162,7 @@
         multiBar +
         banner +
         (reveal ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
-        (reveal ? (q.xuetong2 ? '<p class="q-source">学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题') + ' · 答案解析为本站整理，以老师课件为准</p>' : q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，解析为本站根据原答案整理，以老师课件为准</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
+        (reveal ? (q.xuetong2 ? '<p class="q-source">学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题') + ' · 答案按学习通教师批阅逐题核对，解析为本站根据批阅答案整理</p>' : q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，解析为本站根据原答案整理，以老师课件为准</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
       '</article>' +
       '<div class="p-nav">' +
         '<button type="button" class="btn ghost" data-act="prev"' + (s.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
@@ -1804,7 +1804,7 @@
       return '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good;
     }
     return resumeBannerHtml() + '<div class="yati-head" style="background:linear-gradient(135deg,#d1fae5,#6ee7b7 60%,#10b981);color:#022c22"><span class="yb-tag" style="display:inline-block;background:#022c22;color:#a7f3d0;font-size:11px;font-weight:800;letter-spacing:2px;padding:3px 10px;border-radius:999px">学习通2 · 与 PPT 自测 / 押题分开计</span><h1 style="color:#022c22">药理学 · 学习通2</h1>' +
-      '<p style="color:#022c22">学习通2 练习题共 353 道：单选题 244、多选题 109，分开刷。每题带答案和详细解析（正确答案 / 核心机制 / 逐项分析 / 记忆点）。题干选项照原文档，答案解析为本站整理，以老师课件为准。</p></div>' +
+      '<p style="color:#022c22">学习通2 练习题共 353 道：单选题 244、多选题 109，分开刷。每题带答案和详细解析（正确答案 / 核心机制 / 逐项分析 / 记忆点）。题干选项照原文档，答案按学习通教师批阅逐题核对，解析为本站根据批阅答案整理。</p></div>' +
       '<div class="section-title"><h2>单选题（244）</h2><span>' + stat(XT2.single || []) + '</span></div>' +
       '<div class="yati-jump">' +
         '<button type="button" class="hot" data-act="start-xt2" data-kind="single" data-mode="order">📋 单选顺序刷<small>' + stat(XT2.single || []) + '</small></button>' +
