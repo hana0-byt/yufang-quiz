@@ -65,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.3';
+  var VERSION = '2.1.4';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -873,7 +873,7 @@
   }
   function qChapterMeta(q) {
     if (q.xuetong2) return '学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题');
-    if (q.xxt) return '学习通 · ' + esc(q.kp || '');
+    if (q.xxt) return '学习通 · ' + (isMulti(q) ? '多选题' : '单选题') + (q.kp ? ' · ' + esc(q.kp) : '');
     return '第 ' + q.ch + ' 章 · ' + esc(chByI.get(q.ch) ? chByI.get(q.ch).tab : '') + (q.kp ? ' · ' + esc(q.kp) : '');
   }
 
@@ -1731,7 +1731,7 @@
     var hero = '<section class="xxt-hero">' +
       '<span class="xxt-kicker">学习通 · 作业与章节测试</span>' +
       '<h1>学习通里的题</h1>' +
-      '<p>来自学习通《药理学习通.docx》里的 ' + secTotal + ' 组题，共 <b>' + roll.total + '</b> 道：单选 ' + singleTotal + '、多选 ' + multiTotal + '。这些是<b>学习通里的题</b>，和 PPT 自编题、押题题库分开统计。</p>' +
+      '<p>来自学习通《药理学习通.docx》里的 ' + secTotal + ' 组题，共 <b>' + roll.total + '</b> 道：单选 ' + singleTotal + '、多选 ' + multiTotal + '，下面可以<b>单选、多选分开刷</b>。这些是<b>学习通里的题</b>，和 PPT 自编题、押题题库分开统计。</p>' +
       '<div class="xxt-hero-actions">' +
         '<button type="button" class="btn xxt-main" style="background:#047857;color:#fff;font-weight:800" data-act="xxt-continue">▶ 继续上次刷题' + (roll.done ? '（已做 ' + roll.done + '/' + roll.total + '）' : '') + '</button>' +
         '<button type="button" class="btn xxt-main" data-act="xxt-start">随机刷全部（' + roll.total + '）</button>' +
@@ -1749,6 +1749,25 @@
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="bar-label">学习通进度 ' + roll.done + ' / ' + roll.total + '（' + pct + '%）· 错题和其他题库共用错题本，连对 2 次移出 · 背题模式不记入做题记录</div>' +
     '</div>';
+    function kindStat(multi) {
+      var list = XXT_QUIZ.filter(function (q) { return isMulti(q) === multi; });
+      var done = list.filter(function (q) { return state.records[q.id]; }).length;
+      var good = list.filter(function (q) { var r = state.records[q.id]; return r && r.correct; }).length;
+      return { total: list.length, text: '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good };
+    }
+    var sStat = kindStat(false), mStat = kindStat(true);
+    var kinds = '<div class="section-title xxt-list-title"><h2>单选题（' + sStat.total + '）</h2><span>' + sStat.text + '</span></div>' +
+      '<div class="yati-jump">' +
+        '<button type="button" class="hot" style="background:linear-gradient(135deg,#1d4f8e,#2e6bb4)" data-act="xxt-start-kind" data-kind="single" data-mode="order">📋 单选顺序刷<small>' + sStat.text + '</small></button>' +
+        '<button type="button" style="background:#15355f;color:#dbeafe" data-act="xxt-start-kind" data-kind="single" data-mode="random">🎲 单选随机刷<small>打乱顺序</small></button>' +
+        '<button type="button" style="background:#15355f;color:#dbeafe" data-act="xxt-start-kind" data-kind="single" data-mode="study">👀 单选背题<small>直接看答案解析</small></button>' +
+      '</div>' +
+      '<div class="section-title xxt-list-title"><h2>多选题（' + mStat.total + '）</h2><span>' + mStat.text + ' · 全对才得分</span></div>' +
+      '<div class="yati-jump">' +
+        '<button type="button" class="hot" style="background:linear-gradient(135deg,#6d28d9,#9333ea)" data-act="xxt-start-kind" data-kind="multi" data-mode="order">📋 多选顺序刷<small>' + mStat.text + '</small></button>' +
+        '<button type="button" style="background:#3b0764;color:#ede9fe" data-act="xxt-start-kind" data-kind="multi" data-mode="random">🎲 多选随机刷<small>打乱顺序</small></button>' +
+        '<button type="button" style="background:#3b0764;color:#ede9fe" data-act="xxt-start-kind" data-kind="multi" data-mode="study">👀 多选背题<small>直接看答案解析</small></button>' +
+      '</div>';
     var cards = XXT_SECTIONS.map(function (sec) {
       var st = xxtSectionStats(sec.i);
       var donePct = st.total ? Math.round(st.done / st.total * 100) : 0;
@@ -1774,7 +1793,7 @@
       '<p>这些是<b>学习通里的题</b>，不是 PPT 自编题，也不属于 240 道押题；PPT 自测与模拟考试仍只统计 PPT 自测，学习通题的进度单独统计。</p>' +
       '<div class="xxt-cross"><a class="btn small ghost" href="#/quiz">← PPT 自测（' + QUIZ.length + '）</a><a class="btn small ghost" href="#/yati">押题专区（' + (YATI.quiz || []).length + '）</a><a class="btn small ghost" href="#/wrong">错题本</a></div>' +
     '</div>';
-    return resumeBannerHtml() + hero + panel + list + about;
+    return resumeBannerHtml() + hero + panel + kinds + list + about;
   }
 
   // ---------- 学习通2（单选/多选分开，独立题池） ----------
@@ -1900,6 +1919,7 @@
       case 'xxt-start': startSession(shuffle(XXT_QUIZ.map(function(q){return q.id;})), '学习通 · ' + XXT_QUIZ.length + ' 题随机', { kind: 'xxt' }); break;
       case 'xxt-order': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); break;
       case 'xxt-study': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题背题', { kind: 'xxt', study: true }); break;
+      case 'xxt-start-kind': { var kMulti = ds.kind === 'multi'; var kList = XXT_QUIZ.filter(function (q) { return isMulti(q) === kMulti; }); var kIds = kList.map(function (q) { return q.id; }); if (ds.mode === 'random') kIds = shuffle(kIds); startSession(kIds, '学习通 · ' + (kMulti ? '多选题' : '单选题') + ' ' + kList.length + ' 题' + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xxt', study: ds.mode === 'study' }); break; }
       case 'xxt-start-sec': { var xs=XXT_SEC[ds.sec]; if(!xs)break; var xids=XXT_QUIZ.filter(function(q){return q.sec===xs.i;}).map(function(q){return q.id;}); startSession(shuffle(xids), '学习通 · ' + xs.title, { kind: 'xxt' }); break; }
       case 'xxt-study-sec': { var xs2=XXT_SEC[ds.sec]; if(!xs2)break; var xids2=XXT_QUIZ.filter(function(q){return q.sec===xs2.i;}).map(function(q){return q.id;}); startSession(xids2, '学习通 · ' + xs2.title + ' · 背题', { kind: 'xxt', study: true }); break; }
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
