@@ -65,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.2';
+  var VERSION = '2.1.3';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -516,11 +516,11 @@
     var s = state.session;
     if (!s || !s.ids.length) return '';
     var done = sessionAnsweredCount(s);
-    return '<div class="panel" style="border:2px solid #2e9e6b;margin:0 0 16px">' +
-      '<h2 style="margin:0 0 6px">继续上次：' + esc(s.title) + (s.study ? ' · 背题' : '') + '</h2>' +
-      '<p style="margin:0 0 12px">刷到第 ' + (clamp(s.idx, 0, s.ids.length - 1) + 1) + ' / ' + s.ids.length + ' 题 · 已答 ' + done + ' 题。退出页面进度也保留，点继续接着刷，不用重刷。</p>' +
+    return '<div class="panel" style="border:3px solid #047857;background:linear-gradient(135deg,#ecfdf5,#a7f3d0);color:#022c22;margin:0 0 16px;box-shadow:0 6px 20px rgba(4,120,87,.25)">' +
+      '<h2 style="margin:0 0 6px;color:#022c22">▶ 继续上次：' + esc(s.title) + (s.study ? ' · 背题' : '') + '</h2>' +
+      '<p style="margin:0 0 12px;color:#065f46;font-weight:700">刷到第 ' + (clamp(s.idx, 0, s.ids.length - 1) + 1) + ' / ' + s.ids.length + ' 题 · 已答 ' + done + ' 题。退出页面进度也保留，点继续接着刷，不用重刷。</p>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-      '<button type="button" class="btn primary" data-act="resume">继续刷</button>' +
+      '<button type="button" class="btn primary" style="font-size:17px;padding:12px 26px;background:#047857;color:#fff" data-act="resume">继续上次刷题 →</button>' +
       '<button type="button" class="btn ghost" data-act="restart-session">重新开始本组</button>' +
       '</div></div>';
   }
@@ -1110,7 +1110,7 @@
     var banner = '';
     if (study) {
       banner = '<div class="result-banner ok"><span class="rb-icon">✓</span><div>正确答案：' + lettersOf(q.answer) +
-        '<span class="rb-sub">背题模式 · 直接看答案' + (q.xxt ? '（原文档未附解析）' : '和解析') + '，不记入做题记录</span></div></div>';
+        '<span class="rb-sub">背题模式 · 直接看答案和解析' + '，不记入做题记录</span></div></div>';
     } else if (answered && !exam) {
       banner = '<div class="result-banner ' + (ans.correct ? 'ok' : 'bad') + '">' +
         '<span class="rb-icon">' + (ans.correct ? '✓' : '×') + '</span><div>' + (ans.correct ? '回答正确' : '回答不正确') +
@@ -1157,12 +1157,12 @@
           '</span>' +
         '</div>' +
         '<div class="q-stem">' + esc(q.q) + '</div>' +
-        '<p class="q-hint">' + (study ? (q.xxt ? '背题模式：先自己答，再看答案。原文档未附解析。' : '背题模式：先自己答，再看下面的答案和解析') : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
+        '<p class="q-hint">' + (study ? ('背题模式：先自己答，再看下面的答案和解析') : (answered ? '本题已作答；想再练一遍，可在下一题结束后重刷本组' : (isMulti(q) ? '多选题：选完点「提交答案」，全对才得分' : '点选项直接判分 · 键盘 1–5 也能选'))) + '</p>' +
         '<div class="options">' + opts + '</div>' +
         multiBar +
         banner +
         (reveal ? '<details class="explain"' + ((explainState && explainState.qid === q.id ? explainState.open : (study || state.settings.autoExplain)) ? ' open' : '') + '><summary data-act="toggle-explain" data-id="' + q.id + '"><span class="dot"></span>讲解</summary>' + explanationHtml(q) + '</details>' : '') +
-        (reveal ? (q.xuetong2 ? '<p class="q-source">学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题') + ' · 答案解析为本站整理，以老师课件为准</p>' : q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，原文档未附解析</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
+        (reveal ? (q.xuetong2 ? '<p class="q-source">学习通2 · ' + (q.type === 'multi' ? '多选题' : '单选题') + ' · 答案解析为本站整理，以老师课件为准</p>' : q.xxt ? '<p class="q-source">学习通题 · 来源：学习通《药理学习通.docx》' + (q.kp ? ' · ' + esc(q.kp) : '') + ' · 答案按原文档录入，解析为本站根据原答案整理，以老师课件为准</p>' : (q.yati ? '<p class="q-source">押题 · 来源：' + esc(q.source || '医考帮题库') + ' · 第 ' + q.ch + ' 章' + (q.kp ? ' · ' + esc(q.kp) : '') + '</p>' : '<p class="q-source">PPT 自编题 · 第 ' + q.ch + ' 章' + (q.kp ? ' · 知识点：' + esc(q.kp) : '') + (q.focus ? ' · 考查：' + esc(q.focus) : '') + ' · 非老师原题</p>')) : '') +
       '</article>' +
       '<div class="p-nav">' +
         '<button type="button" class="btn ghost" data-act="prev"' + (s.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
@@ -1597,7 +1597,7 @@
         '<button type="button" class="reset-link" data-act="reset">重置全部进度</button>' +
       '</div>' +
       '<div class="panel settings-panel about"><h2>关于这份材料</h2>' +
-      '<p>知识点按《药理学 · 期末考点精讲》45 页 PPT 整理（P4–P42 正片 + P2/P45 附录），章节顺序与 PPT 的 7 组考点一致。197 道 PPT 自测题、21 张对比表、背诵卡都是照 PPT 编写的，<b>不是老师题库或原题</b>。240 道押题来自医考帮题库与平时作业/测验押题，与 PPT 自测分开计。另有《药理学习通.docx》里的 ' + XXT_QUIZ.length + ' 道<b>学习通里的题</b>，在「学习通」专区按 24 组作业 / 测试单独刷、单独计进度；原文档只给答案，未附解析。背诵模式把每一条章节知识点、每张对比表和回忆卡自动合成卡片，先自己说再翻面。带 ▲ 的页是教材口径补全，不是老师原话；考试请以本班教材和老师课件为最终依据。</p>' +
+      '<p>知识点按《药理学 · 期末考点精讲》45 页 PPT 整理（P4–P42 正片 + P2/P45 附录），章节顺序与 PPT 的 7 组考点一致。197 道 PPT 自测题、21 张对比表、背诵卡都是照 PPT 编写的，<b>不是老师题库或原题</b>。240 道押题来自医考帮题库与平时作业/测验押题，与 PPT 自测分开计。另有《药理学习通.docx》里的 ' + XXT_QUIZ.length + ' 道<b>学习通里的题</b>，在「学习通」专区按 24 组作业 / 测试单独刷、单独计进度；原文档只给答案，逐题解析为本站根据原答案整理。背诵模式把每一条章节知识点、每张对比表和回忆卡自动合成卡片，先自己说再翻面。带 ▲ 的页是教材口径补全，不是老师原话；考试请以本班教材和老师课件为最终依据。</p>' +
         '<p class="muted">版本 v' + VERSION + ' · 单文件离线版 · 进度保存在 localStorage</p>' +
       '</div>';
   }
@@ -1733,6 +1733,7 @@
       '<h1>学习通里的题</h1>' +
       '<p>来自学习通《药理学习通.docx》里的 ' + secTotal + ' 组题，共 <b>' + roll.total + '</b> 道：单选 ' + singleTotal + '、多选 ' + multiTotal + '。这些是<b>学习通里的题</b>，和 PPT 自编题、押题题库分开统计。</p>' +
       '<div class="xxt-hero-actions">' +
+        '<button type="button" class="btn xxt-main" style="background:#047857;color:#fff;font-weight:800" data-act="xxt-continue">▶ 继续上次刷题' + (roll.done ? '（已做 ' + roll.done + '/' + roll.total + '）' : '') + '</button>' +
         '<button type="button" class="btn xxt-main" data-act="xxt-start">随机刷全部（' + roll.total + '）</button>' +
         '<button type="button" class="btn xxt-ghost" data-act="xxt-order">按学习通原顺序刷</button>' +
         '<button type="button" class="btn xxt-ghost" data-act="xxt-study">背题模式 · 看答案</button>' +
@@ -1769,7 +1770,7 @@
     var about = '<div class="panel xxt-about">' +
       '<h2>学习通里的题 · 来源说明</h2>' +
       '<p>题目、选项和答案都来自《药理学习通.docx》里的学习通作业与测试，共 24 组、418 条（原文档里跨组重复出现的题也保留）。只清理了 Word 里粘进来的多余题号、分值尾巴和 .xls 文件名；没有改题干、选项和答案。</p>' +
-      '<p>原文档只给答案字母，没有逐题解析，所以这里不补写解析。答完显示原答案；答错照样进全站错题本，收藏、搜索和云同步也都能用。</p>' +
+      '<p>原文档只给答案字母；现已根据原答案逐题补上四段解析（正确答案 / 核心机制 / 逐项分析 / 记忆点），解析为本站整理，以老师课件为准。答错照样进全站错题本，收藏、搜索和云同步也都能用。</p>' +
       '<p>这些是<b>学习通里的题</b>，不是 PPT 自编题，也不属于 240 道押题；PPT 自测与模拟考试仍只统计 PPT 自测，学习通题的进度单独统计。</p>' +
       '<div class="xxt-cross"><a class="btn small ghost" href="#/quiz">← PPT 自测（' + QUIZ.length + '）</a><a class="btn small ghost" href="#/yati">押题专区（' + (YATI.quiz || []).length + '）</a><a class="btn small ghost" href="#/wrong">错题本</a></div>' +
     '</div>';
@@ -1895,6 +1896,7 @@
       case 'start-yati-study': startSession((YATI.quiz||[]).map(function(q){return q.id;}), '押题 ' + (YATI.quiz||[]).length + ' 背题', { kind: 'yati', study: true }); break;
       case 'start-xt2': { var xl = (ds.kind === 'multi' ? (XT2.multi || []) : (XT2.single || [])); var xids = xl.map(function (q) { return q.id; }); if (ds.mode === 'random') xids = shuffle(xids); startSession(xids, '学习通2 · ' + (ds.kind === 'multi' ? '多选题' : '单选题') + (ds.mode === 'study' ? '背题' : ds.mode === 'random' ? '随机' : '顺序'), { kind: 'xuetong2', study: ds.mode === 'study' }); break; }
       case 'start-yati-group': { var gq=(YATI.quiz||[]).filter(function(q){return (q.group||'其他')===ds.group;}); startSession(shuffle(gq.map(function(q){return q.id;})), '押题 · ' + ds.group, { kind: 'yati' }); break; }
+      case 'xxt-continue': { var cs = state.session; var csIsXxt = cs && cs.ids.length && cs.ids.every(function (id) { var cq = byId.get(id); return cq && cq.xxt; }); if (csIsXxt) { go('#/quiz'); } else { startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); } break; }
       case 'xxt-start': startSession(shuffle(XXT_QUIZ.map(function(q){return q.id;})), '学习通 · ' + XXT_QUIZ.length + ' 题随机', { kind: 'xxt' }); break;
       case 'xxt-order': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题顺序', { kind: 'xxt' }); break;
       case 'xxt-study': startSession(XXT_QUIZ.map(function(q){return q.id;}), '学习通 · ' + XXT_QUIZ.length + ' 题背题', { kind: 'xxt', study: true }); break;
