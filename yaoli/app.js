@@ -65,7 +65,7 @@
 
   var APP = document.getElementById('app');
   var KEY = 'yaoli-review-v1';
-  var VERSION = '2.1.6';
+  var VERSION = '2.1.7';
   var ui = { searchQuery: '', focusSearch: false };
 
   // ---------- 小工具 ----------
@@ -118,7 +118,7 @@
       if (!map[kp]) map[kp] = { kp: kp, ch: q.ch, total: 0, done: 0, good: 0, wrong: 0 };
       map[kp].total++;
       var r = state.records[q.id];
-      if (r) { map[kp].done++; if (r.correct) map[kp].good++; if (r.inWrong) map[kp].wrong++; }
+      if (r) { map[kp].done++; if (r.correct) map[kp].good++; if (isWrongRecord(r)) map[kp].wrong++; }
     });
     return Object.keys(map).map(function (k) { return map[k]; });
   }
@@ -261,6 +261,16 @@
     });
     return ses;
   }
+  var wrongRepairPending = false;
+  // 错题本成员资格以作答结果为准，不只看 inWrong 标记：旧版本/云同步整键覆盖/导入
+  // 可能留下 correct=false 但 inWrong 缺失或为 false 的记录，这类题必须自动回到错题本，
+  // 不能让已经答错的题从错题本里消失。连对 2 次（streak>=2 且答对）则视为已掌握移出。
+  function repairRecord(r) {
+    if (!r.correct && !r.inWrong) { r.inWrong = true; r.streak = 0; r.mastered = false; wrongRepairPending = true; }
+    if (r.correct && r.inWrong && (r.streak || 0) >= 2) { r.inWrong = false; r.mastered = true; wrongRepairPending = true; }
+    return r;
+  }
+  function isWrongRecord(r) { return !!(r && (r.inWrong || (!r.correct && !r.mastered))); }
   function normalizeState(raw) {
     var s = defaultState();
     if (!raw || typeof raw !== 'object') return s;
@@ -274,15 +284,15 @@
           // 老版迁移记录没有保存具体选项（sel 为空），但做过/错题标记要保留，
           // 否则一刷新进度就被清掉。
           if (Array.isArray(sel) && sel.length === 0 && (r.inWrong || r.mastered || typeof r.correct === 'boolean')) {
-            s.records[id] = { sel: [], correct: !!r.correct, streak: clamp(Number(r.streak) || 0, 0, 2), inWrong: !!r.inWrong, mastered: !!r.mastered };
+            s.records[id] = repairRecord({ sel: [], correct: !!r.correct, streak: clamp(Number(r.streak) || 0, 0, 2), inWrong: !!r.inWrong, mastered: !!r.mastered });
           }
           return;
         }
-        s.records[id] = {
+        s.records[id] = repairRecord({
           sel: sel, correct: isCorrect(q, sel),
           streak: clamp(Number(r.streak) || 0, 0, 2),
           inWrong: !!r.inWrong, mastered: !!r.mastered
-        };
+        });
       });
     }
     if (raw.cards && typeof raw.cards === 'object') {
@@ -413,6 +423,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 空间不足或禁用时静默 */ }
   }
+  if (wrongRepairPending) { wrongRepairPending = false; save(); }
   function applySettings() {
     document.documentElement.setAttribute('data-theme', state.settings.theme === 'auto' ? '' : state.settings.theme);
     document.body.setAttribute('data-font', state.settings.font === 'large' ? 'large' : 'standard');
@@ -428,17 +439,26 @@
     });
     return { total: QUIZ.length, done: done, good: good, acc: done ? Math.round(good / done * 100) : null };
   }
-  function wrongInfo() {
+  var WRONG_POOLS = ['quiz', 'yati', 'xxt', 'xt2'];
+  function wrongInfo(pool) {
     var wrong = 0, consolidating = 0, mastered = 0;
     ALLQ.forEach(function (q) {
+      if (pool && poolOfQuestion(q) !== pool) return;
       var r = state.records[q.id]; if (!r) return;
-      if (r.inWrong) { if ((r.streak || 0) >= 1) consolidating++; else wrong++; }
+      if (isWrongRecord(r)) { if (r.correct && (r.streak || 0) >= 1) consolidating++; else wrong++; }
       if (r.mastered) mastered++;
     });
     return { wrong: wrong, consolidating: consolidating, book: wrong + consolidating, mastered: mastered };
   }
-  function wrongIds() {
-    return ALLQ.filter(function (q) { var r = state.records[q.id]; return !!(r && r.inWrong); }).map(function (q) { return q.id; });
+  function wrongIds(pool) {
+    return ALLQ.filter(function (q) {
+      return (!pool || poolOfQuestion(q) === pool) && isWrongRecord(state.records[q.id]);
+    }).map(function (q) { return q.id; });
+  }
+  function poolWrongButton(pool) {
+    var n = wrongInfo(pool).book;
+    return '<button type="button" class="btn" data-act="start-wrong" data-pool="' + pool + '"' + (n ? '' : ' disabled') + '>只刷' + POOL_LABEL[pool] + '错题（' + n + '）</button>' +
+      '<a class="btn ghost" href="#/wrong?pool=' + pool + '">' + POOL_LABEL[pool] + '错题本（' + n + '）</a>';
   }
   function unseenIds() { return QUIZ.filter(function (q) { return !state.records[q.id]; }).map(function (q) { return q.id; }); }
   function starIds() { return state.stars.filter(function (id) { return byId.has(id); }); }
@@ -659,7 +679,9 @@
       var curSet = {};
       cur.ids.forEach(function (id) { curSet[id] = true; });
       var samePool = cur.ids.length === ids.length && ids.every(function (id) { return curSet[id]; });
-      var sameKindPool = cur.kind === opts.kind && ['wrong', 'unseen', 'star', 'exam'].indexOf(opts.kind) >= 0;
+      // 模拟考试重进必须续考；错题/收藏/未做题集会随作答增减，题集变了就按当前题集重建，
+      // 否则新答错的题进不了正在刷的错题组、已掌握的题也退不出去。
+      var sameKindPool = cur.kind === opts.kind && opts.kind === 'exam';
       if (samePool || sameKindPool) {
         if (!cur.exam) cur.study = !!opts.study;
         if (title) cur.title = title;
@@ -714,10 +736,12 @@
     if (!ids.length) { toast('这一章还没有自测题'); return; }
     startSession(shuffle(ids), '第 ' + ci + ' 章 · 看答案背题', { kind: 'chapter', study: true, pool: 'quiz', key: 'quiz-chapter-' + ci });
   }
-  function startWrong() {
-    var ids = wrongIds();
-    if (!ids.length) { toast('错题本是空的，先做几题吧'); return; }
-    startSession(shuffle(ids), '错题本 · 连对 2 次移出', { kind: 'wrong', pool: 'wrong', key: 'wrong' });
+  function startWrong(pool) {
+    if (WRONG_POOLS.indexOf(pool) < 0) pool = '';
+    var ids = wrongIds(pool || null);
+    if (!ids.length) { toast((pool ? POOL_LABEL[pool] : '') + '错题本是空的，先做几题吧'); return; }
+    startSession(shuffle(ids), (pool ? POOL_LABEL[pool] + '错题本' : '错题本') + ' · 连对 2 次移出',
+      { kind: 'wrong', pool: 'wrong', key: pool ? 'wrong-' + pool : 'wrong' });
   }
   function startUnseen() {
     var ids = unseenIds();
@@ -966,7 +990,7 @@
   function qStatusText(q) {
     var r = state.records[q.id];
     if (!r) return '未做';
-    if (r.inWrong) return r.streak ? '待巩固 · 连对 1 次' : '错题';
+    if (isWrongRecord(r)) return (r.correct && r.streak) ? '待巩固 · 连对 1 次' : '错题';
     return r.correct ? '上次答对' : '上次答错';
   }
 
@@ -980,7 +1004,7 @@
       if (!r) return;
       done++;
       if (r.correct) good++;
-      if (r.inWrong) inWrong++;
+      if (isWrongRecord(r)) inWrong++;
     });
     return { total: XXT_QUIZ.length, done: done, good: good, inWrong: inWrong, acc: done ? Math.round(good / done * 100) : null };
   }
@@ -1122,7 +1146,8 @@
       (QUIZ.filter(isExt).length ? '<button type="button" class="btn" data-act="start-ext">拓展练习（' + QUIZ.filter(isExt).length + ' 题 · 超 PPT 范围）</button>' : '') +
       '<button type="button" class="btn" data-act="start-key">重点知识专项（' + keyCount + '）</button>' +
       '<button type="button" class="btn" data-act="start-unseen"' + (unseen ? '' : ' disabled') + '>只刷未做过的（' + unseen + '）</button>' +
-      '<button type="button" class="btn" data-act="start-wrong"' + (w.book ? '' : ' disabled') + '>只刷错题（' + w.book + '）</button>' +
+      poolWrongButton('quiz') +
+      '<button type="button" class="btn" data-act="start-wrong"' + (w.book ? '' : ' disabled') + '>只刷全部错题（' + w.book + '）</button>' +
       '<button type="button" class="btn" data-act="start-star"' + (stars ? '' : ' disabled') + '>刷收藏（' + stars + '）</button>' +
     '</div>' +
     '<div class="section-title"><h2>按难度专项</h2><span>A 基础记忆 · B 理解应用 · C 综合分析</span></div>' +
@@ -1336,21 +1361,27 @@
   // ---------- 错题本 / 收藏 ----------
   function viewWrong(params) {
     var tab = params.get('tab') === 'star' ? 'star' : 'wrong';
-    var w = wrongInfo();
+    var pool = WRONG_POOLS.indexOf(params.get('pool')) >= 0 ? params.get('pool') : '';
+    var w = wrongInfo(), wp = wrongInfo(pool || null);
     var list = tab === 'star'
       ? ALLQ.filter(function (q) { return state.stars.indexOf(q.id) >= 0; })
-      : ALLQ.filter(function (q) { var r = state.records[q.id]; return !!(r && r.inWrong); });
+      : ALLQ.filter(function (q) { return (!pool || poolOfQuestion(q) === pool) && isWrongRecord(state.records[q.id]); });
     var tabs = '<div class="seg tabs" role="tablist">' +
       '<a role="tab" aria-selected="' + (tab === 'wrong') + '" class="' + (tab === 'wrong' ? 'on' : '') + '" href="#/wrong">错题本（' + w.book + '）</a>' +
       '<a role="tab" aria-selected="' + (tab === 'star') + '" class="' + (tab === 'star' ? 'on' : '') + '" href="#/wrong?tab=star">收藏（' + starIds().length + '）</a>' +
     '</div>';
     var head = '<div class="page-head"><span class="eyebrow">错题本</span><h1>答错的，集中再过一遍</h1>' +
-      '<p>答错自动进错题本；之后每答对一次记连对 1 次，连对 2 次自动移出。答错又会回来。这里包含 PPT 自测题、240 押题与学习通里的题，回忆卡不参与。</p></div>';
-    var actions = '';
+      '<p>四个题池答错都自动进这里：PPT 自测、押题、学习通、学习通2。之后每答对一次记连对 1 次，连对 2 次自动移出；再答错又会回来。背题模式不记入。可以用下面按来源池筛选，只刷某一个池的错题。</p></div>';
+    var poolTabs = '', actions = '';
     if (tab === 'wrong') {
+      poolTabs = '<div class="seg tabs" role="tablist" aria-label="按来源题池筛选" style="display:flex;flex-wrap:wrap;max-width:100%">' +
+        '<a role="tab" aria-selected="' + (!pool) + '" class="' + (!pool ? 'on' : '') + '" href="#/wrong">全部（' + w.book + '）</a>' +
+        WRONG_POOLS.map(function (p) {
+          return '<a role="tab" aria-selected="' + (pool === p) + '" class="' + (pool === p ? 'on' : '') + '" href="#/wrong?pool=' + p + '">' + POOL_LABEL[p] + '（' + wrongInfo(p).book + '）</a>';
+        }).join('') + '</div>';
       actions = '<div class="quiz-actions">' +
-        '<button type="button" class="btn primary" data-act="start-wrong"' + (w.book ? '' : ' disabled') + '>只刷错题（' + w.book + '）</button>' +
-        '<span class="stat-inline">错题 ' + w.wrong + ' · 待巩固 ' + w.consolidating + ' · 已掌握 ' + w.mastered + '</span>' +
+        '<button type="button" class="btn primary" data-act="start-wrong" data-pool="' + pool + '"' + (wp.book ? '' : ' disabled') + '>只刷' + (pool ? POOL_LABEL[pool] : '全部') + '错题（' + wp.book + '）</button>' +
+        '<span class="stat-inline">' + (pool ? POOL_LABEL[pool] + '：' : '全部：') + '错题 ' + wp.wrong + ' · 待巩固 ' + wp.consolidating + ' · 已掌握 ' + wp.mastered + '</span>' +
       '</div>';
     } else {
       actions = '<div class="quiz-actions">' +
@@ -1359,14 +1390,16 @@
     }
     var items = list.length
       ? list.map(function (q) {
+          var meta = POOL_LABEL[poolOfQuestion(q)] + ' · ' + (isMulti(q) ? '多选题' : '单选题') +
+            (q.xxt && q.kp ? ' · ' + esc(q.kp) : (q.ch ? ' · 第 ' + q.ch + ' 章' : '')) + ' · ' + qStatusText(q);
           return '<button type="button" class="wrong-item" data-act="start-one" data-id="' + q.id + '">' +
-            '<span class="wi-main"><span class="wi-meta">' + (q.xxt ? '学习通 · ' + esc(q.kp || '') : '第 ' + q.ch + ' 章') + ' · ' + qStatusText(q) + '</span>' +
+            '<span class="wi-main"><span class="wi-meta">' + meta + '</span>' +
             '<span class="wi-stem">' + esc(q.q) + '</span></span>' +
             '<span class="wi-go">' + icon('right') + '</span></button>';
         }).join('')
-      : '<div class="empty small">' + (tab === 'star' ? '还没有收藏题目。做题时点一下右上角的『收藏』。' : '错题本是空的。做几道 PPT 自测、押题或学习通里的题，答错的会自动进来。') + '</div>';
-    return head + resumeBannerHtml(tab) + tabs + actions + '<div class="wrong-list">' + items + '</div>' +
-      '<p class="home-foot">错题按每题最近一次作答的状态维护 · PPT 自测 + 押题 + 学习通里的题共用</p>';
+      : '<div class="empty small">' + (tab === 'star' ? '还没有收藏题目。做题时点一下右上角的『收藏』。' : ((pool ? POOL_LABEL[pool] : '') + '错题本是空的。在 PPT 自测、押题、学习通或学习通2 里答错的题会自动进来（背题不记）。')) + '</div>';
+    return head + resumeBannerHtml(tab) + tabs + poolTabs + actions + '<div class="wrong-list">' + items + '</div>' +
+      '<p class="home-foot">错题按每题最近一次作答维护 · PPT 自测 + 押题 + 学习通 + 学习通2 共用一个错题本，可按来源池筛选单独刷</p>';
   }
 
   // ---------- 主动回忆页 ----------
@@ -1836,6 +1869,7 @@
         '<button type="button" data-act="yati-jump" data-to="yati-short">📝 简答 12<small>PPT P43–44 自测原题</small></button>' +
         '<button type="button" data-act="yati-jump" data-to="yati-groups">🧭 按考点组刷<small>7 组 · 挑一组开始</small></button>' +
       '</div>' +
+      '<div class="quiz-actions">' + poolWrongButton('yati') + '</div>' +
       kindSectionsHtml('yati', yquiz) +
       '<div class="section-title yati-sec" id="yati-short"><h2>📝 简答自测 12（PPT P43–44）</h2><span>先自己说要点，再展开对照答案</span></div>' + yatiCards(YATI.short || [], '简答') +
       '<div class="section-title yati-sec" id="yati-groups"><h2>按考点组刷</h2><span>7 组 · 点一组开始</span></div>' +
@@ -1882,7 +1916,8 @@
       return { total: list.length, text: '已做 ' + done + ' / ' + list.length + ' 题 · 答对 ' + good };
     }
     var sStat = kindStat(false), mStat = kindStat(true);
-    var kinds = '<div class="section-title xxt-list-title"><h2>单选题（' + sStat.total + '）</h2><span>' + sStat.text + '</span></div>' +
+    var kinds = '<div class="quiz-actions">' + poolWrongButton('xxt') + '</div>' +
+      '<div class="section-title xxt-list-title"><h2>单选题（' + sStat.total + '）</h2><span>' + sStat.text + '</span></div>' +
       '<div class="yati-jump">' +
         '<button type="button" class="hot" style="background:linear-gradient(135deg,#1d4f8e,#2e6bb4)" data-act="xxt-start-kind" data-kind="single" data-mode="order">📋 单选顺序刷<small>' + sStat.text + '</small></button>' +
         '<button type="button" style="background:#15355f;color:#dbeafe" data-act="xxt-start-kind" data-kind="single" data-mode="random">🎲 单选随机刷<small>打乱顺序</small></button>' +
@@ -1937,6 +1972,7 @@
         '<button type="button" data-act="start-pool-all" data-pool="xt2" data-mode="order">📋 按原顺序刷全部</button>' +
         '<button type="button" data-act="start-pool-all" data-pool="xt2" data-mode="study">👀 背题模式 · 看答案</button>' +
       '</div>' +
+      '<div class="quiz-actions">' + poolWrongButton('xt2') + '</div>' +
       '<div class="section-title"><h2>单选题（244）</h2><span>' + stat(XT2.single || []) + '</span></div>' +
       '<div class="yati-jump">' +
         '<button type="button" class="hot" data-act="start-xt2" data-kind="single" data-mode="order">📋 单选顺序刷<small>' + stat(XT2.single || []) + '</small></button>' +
@@ -1949,7 +1985,7 @@
         '<button type="button" data-act="start-xt2" data-kind="multi" data-mode="random">🎲 多选随机刷<small>打乱顺序</small></button>' +
         '<button type="button" data-act="start-xt2" data-kind="multi" data-mode="study">👀 多选背题<small>直接看答案解析</small></button>' +
       '</div>' +
-      '<div class="panel" style="margin-top:16px"><p>做题记录、收藏和错题本与药理其他题池一并保存；学习通2 不计入 PPT 自测进度和模拟期末。</p></div>';
+      '<div class="panel" style="margin-top:16px"><p>学习通2 答错的题自动进错题本（上面可只刷学习通2错题），连对 2 次移出；背题不记入。做题记录、收藏与药理其他题池一并保存；学习通2 不计入 PPT 自测进度和模拟期末。</p></div>';
   }
 
   // ---------- 渲染 ----------
@@ -2043,7 +2079,7 @@
       case 'restart-session': { var rs = (state.sessions && state.sessions[ds.key]) || state.session; if (!rs) break; if (typeof window.confirm === 'function' && !window.confirm('重新开始本组？只清这一组的位置，其他题池进度保留，做题记录保留。')) break; startSession(rs.ids.slice(), rs.title, { kind: rs.kind, pool: rs.pool, key: rs.key, study: rs.study, exam: rs.exam, fresh: true, noPrefill: true }); break; }
       case 'start-all': startSession(shuffle(QUIZ.map(function (q) { return q.id; })), '全部随机自测', { kind: 'random', pool: 'quiz', key: 'quiz-all' }); break;
       case 'start-unseen': startUnseen(); break;
-      case 'start-wrong': startWrong(); break;
+      case 'start-wrong': startWrong(ds.pool || ''); break;
       case 'start-star': startStars(); break;
       case 'start-diff': startDiff(ds.diff); break;
       case 'start-key': startKey(); break;
@@ -2065,7 +2101,7 @@
       case 'start-kp': { var selEl = document.getElementById('kp-select'); if (selEl) startKp(selEl.value); break; }
       case 'start-kp-name': startKp(ds.kp); break;
       case 'submit-multi': submitMulti(); break;
-      case 'start-one': { var oneQ = byId.get(ds.id); startSession([ds.id], '单题练习', { kind: 'single', pool: poolOfQuestion(oneQ), key: 'single-' + ds.id }); break; }
+      case 'start-one': { var oneQ = byId.get(ds.id); startSession([ds.id], '单题练习', { kind: 'single', pool: poolOfQuestion(oneQ), key: 'single-' + ds.id, fresh: true, noPrefill: true }); break; }
       case 'start-chapter-quiz': startChapterQuiz(Number(ds.ch)); break;
       case 'start-chapter-study': startChapterStudy(Number(ds.ch)); break;
       case 'start-chapter-recall': startRecall({ ch: Number(ds.ch) }); break;
@@ -2118,7 +2154,7 @@
         var g3 = state.lastGroup; if (!g3) break;
         var bids = g3.ids.filter(function (id) { return g3.answers[id] && !g3.answers[id].correct; });
         if (!bids.length) { toast('本组没有错题'); break; }
-        startSession(bids, g3.title + ' · 本组错题', { kind: 'again', pool: 'wrong', key: 'wrong' }); break;
+        startSession(bids, g3.title + ' · 本组错题', { kind: 'again', pool: 'wrong', key: 'wrong-summary' }); break;
       }
       case 'recall-reveal': {
         var r1 = state.recall; if (!r1 || r1.finished) break;
