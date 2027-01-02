@@ -10,7 +10,7 @@
   <meta property="og:type" content="website">
   <title>学习站 · 一起学习</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b1e25'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='bold' fill='%23f2e9d8'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./desk.css?v=1"></head>
+  <link rel="stylesheet" href="./desk.css?v=2"></head>
 <body><header><strong><b>学</b> 学习站</strong><button data-share>分享本站 ↗</button><div id="hub-account"></div></header>
 <main><section id="focus"><small id="tag">STUDY HUB　 /　 期末复习</small>
 <h1 id="headline">药理学</h1><p id="summary">从抗菌药物开始，跟着 45 页课件逐章复习。</p>
@@ -94,6 +94,19 @@
               </div>
             </div>
 
+          </a>
+<a class="subject xisixiang" href="./xisixiang/" aria-label="进入习思想概论复习站">
+            <div class="sub-top"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.8 8 1 2.5-1.8 5-2 8-1V19c-3-1-5.5-.8-8 1-2.5-1.8-5-2-8-1V5.5Z"/><path d="M12 6.5V20"/></svg></i><span>↗</span></div><div class="sub-kicker">XI THOUGHT · 期末复习</div>
+            <h2>习思想概论</h2>
+            <p>老师预测 8 道大题 · 660 道客观题 · 全真模考</p>
+            <div class="sub-progress">
+              <div class="sub-bar"><i id="xisixiang-bar"></i></div>
+              <div class="sub-progress-text">
+                <span id="xisixiang-done">已练 0 / 660 题</span>
+                <span id="xisixiang-extra">错题 0 题 · 大题掌握 0 / 88</span>
+              </div>
+            </div>
+
           </a></div>
 <footer><details><summary>学习进度保存在哪里？</summary>未登录时，进度保存在当前浏览器。登录后可同步课程记录。换设备前请确认同步成功，重要记录建议先导出备份。最近打开的课程仅在本机记录。</details><span>学习站　/　STUDY HUB</span></footer></main>
 <script>
@@ -154,10 +167,12 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
       var LANGUAGE_KEY = 'daily-language-lab-v1';
       var YAOLI_KEY = 'yaoli-review-v1';
       var YAOLI_OLD_KEY = 'yaoli-yati-v1';
+      var XISIANG_KEY = 'xisixiang-review-v1';
       var PATHO_TOTAL = 340, PATHO_CHAPTERS = 12, PATHO_RECITE = 208,
         ZHENDUAN_TOTAL = 119, ZHENDUAN_CHAPTERS = 13, ZHENDUAN_RECITE = 234,
         YUFANG_TOTAL = 397, JINENG_TOTAL = 196, LANGUAGE_TOTAL = 16,
-        YAOLI_QUIZ_TOTAL = 197, YAOLI_YATI_TOTAL = 240, YAOLI_CHAPTERS = 8, YAOLI_XXT_TOTAL = 418;
+        YAOLI_QUIZ_TOTAL = 197, YAOLI_YATI_TOTAL = 240, YAOLI_CHAPTERS = 8, YAOLI_XXT_TOTAL = 418,
+        XISIANG_TOTAL = 660, XISIANG_BIG = 88;
 
       function read(key) {
         try {
@@ -252,6 +267,20 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
           setBar('yaoli-bar', percent(ylOldDone, YAOLI_YATI_TOTAL));
         }
 
+        var xx = read(XISIANG_KEY) || {};
+        var xxDone = 0, xxWrong = 0, xxMastered = 0;
+        Object.keys(xx.obj || {}).forEach(function (k) {
+          var p = xx.obj[k] || {};
+          if (p.seen) xxDone++;
+          if (p.wrong > 0 && !p.resolved) xxWrong++;
+        });
+        Object.keys(xx.big || {}).forEach(function (k) {
+          if (xx.big[k] && xx.big[k].mastered) xxMastered++;
+        });
+        setText('xisixiang-done', '已练 ' + Math.min(xxDone, XISIANG_TOTAL) + ' / ' + XISIANG_TOTAL + ' 题');
+        setText('xisixiang-extra', '错题 ' + xxWrong + ' 题 · 大题掌握 ' + Math.min(xxMastered, XISIANG_BIG) + ' / ' + XISIANG_BIG);
+        setBar('xisixiang-bar', percent(xxDone, XISIANG_TOTAL));
+
         var open = document.querySelectorAll('.subject:not(.soon)').length;
         var soon = document.querySelectorAll('.subject.soon').length;
         setText('open-count', String(open));
@@ -328,7 +357,7 @@ window.addEventListener('pageshow',()=>setTimeout(search,0));
       document.addEventListener('visibilitychange', function () { if (!document.hidden) paint(); });
     })();
   </script>
-  <script src="update-check.js?v=1.3.1" data-version="1.3.1" data-version-url="version.json"></script>
-  <script src="cloud-sync.js?v=1.3.1"></script>
+  <script src="update-check.js?v=1.4.0" data-version="1.4.0" data-version-url="version.json"></script>
+  <script src="cloud-sync.js?v=1.4.0"></script>
 </body>
 </html>

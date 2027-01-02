@@ -25,7 +25,7 @@ label svg{width:19px}kbd{background:#f2f4f3;padding:0 7px;border-radius:4px}
 .subject-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .subject{--c:#107c69;background:white;padding:23px;display:flex;flex-direction:column;border:1px solid #e0e8e4;border-radius:20px;transition:.2s;box-shadow:0 3px 8px #16443604}
 [hidden]{display:none!important}
-.patho{--c:#b35362}.zhenduan{--c:#4764b1}.yufang{--c:#967025}.jineng{--c:#7450a5}.language{--c:#267995}
+.patho{--c:#b35362}.zhenduan{--c:#4764b1}.yufang{--c:#967025}.jineng{--c:#7450a5}.language{--c:#267995}.xisixiang{--c:#98252a;order:-1}
 .sub-top i{background:color-mix(in srgb,var(--c) 10%,white);color:var(--c)}
 .sub-top span{font-size:21px;color:#788e85}
 .sub-kicker{margin:15px 0 2px;color:var(--c)}
