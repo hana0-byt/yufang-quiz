@@ -114,7 +114,7 @@
 
   /* ---------- persistence ---------- */
   function defaultState() {
-    return { version: 1, obj: {}, xxt: {}, big: {}, examHistory: [], activeExam: null, settings: { autoNext: false } };
+    return { version: 1, obj: {}, xxt: {}, big: {}, examHistory: [], activeExam: null, practiceSessions: {}, practiceLast: '', settings: { autoNext: false, theme: 'auto' } };
   }
   function loadState() {
     try {
@@ -128,7 +128,10 @@
         s.big = p.big && typeof p.big === 'object' ? p.big : {};
         s.examHistory = Array.isArray(p.examHistory) ? p.examHistory : [];
         s.activeExam = p.activeExam && typeof p.activeExam === 'object' ? p.activeExam : null;
-        s.settings = Object.assign({ autoNext: false }, p.settings || {});
+        s.practiceSessions = p.practiceSessions && typeof p.practiceSessions === 'object' ? p.practiceSessions : {};
+        s.practiceLast = typeof p.practiceLast === 'string' ? p.practiceLast : '';
+        s.settings = Object.assign({ autoNext: false, theme: 'auto' }, p.settings || {});
+        if (['auto', 'light', 'dark'].indexOf(s.settings.theme) < 0) s.settings.theme = 'auto';
       }
       return s;
     } catch (e) { return defaultState(); }
@@ -171,12 +174,58 @@
     big: { tab: 'pred', search: '', mode: 'list', expanded: {}, cardIdx: 0, revealed: false },
     wrong: { tab: 'open', type: 'all', pool: 'all' }
   };
+
+  function practiceKey(p) {
+    if (p.customKey) return p.customKey;
+    if (p.customIds) return 'custom:' + (p.customTitle || '专项重练');
+    return 'p:' + (p.pool || 'main') + ':' + p.type + ':' + p.chapter + ':' + p.order + ':' + (p.wrongOnly ? 'wrong' : 'all') + (p.study ? ':study' : '');
+  }
+  function persistPractice() {
+    var p = ui.practice;
+    if (!p.built) return;
+    var key = practiceKey(p);
+    if (p.idx >= p.queue.length) { delete S.practiceSessions[key]; if (S.practiceLast === key) S.practiceLast = ''; saveState(); return; }
+    S.practiceSessions[key] = { type: p.type, pool: p.pool || 'main', study: !!p.study, chapter: p.chapter, order: p.order, wrongOnly: !!p.wrongOnly, customIds: p.customIds ? p.customIds.slice() : null, customTitle: p.customTitle || '', customKey: p.customKey || '', queue: p.queue.slice(), idx: p.idx, selected: p.selected.slice(), submitted: !!p.submitted, correct: !!p.correct, chosen: p.chosen || '', sessionAnswered: p.sessionAnswered || 0, sessionCorrect: p.sessionCorrect || 0, updatedAt: Date.now() };
+    S.practiceLast = key;
+    saveState();
+  }
+  function restorePractice(key) {
+    var ses = S.practiceSessions[key];
+    if (!ses || !Array.isArray(ses.queue)) return false;
+    var queue = ses.queue.filter(function (id) { return ALL_PRACTICE_BY_ID[id]; });
+    if (!queue.length) return false;
+    var p = defaultPractice();
+    p.type = ses.type || 'single'; p.pool = ses.pool || 'main'; p.study = !!ses.study; p.chapter = ses.chapter == null ? 'all' : ses.chapter; p.order = ses.order || 'seq';
+    p.wrongOnly = !!ses.wrongOnly; p.customIds = Array.isArray(ses.customIds) ? ses.customIds.slice() : null;
+    p.customTitle = ses.customTitle || ''; p.customKey = ses.customKey || '';
+    p.queue = queue; p.idx = Math.min(Math.max(0, ses.idx || 0), queue.length - 1);
+    p.selected = Array.isArray(ses.selected) ? ses.selected.slice() : [];
+    p.submitted = !!ses.submitted; p.correct = !!ses.correct; p.chosen = ses.chosen || '';
+    p.sessionAnswered = ses.sessionAnswered || 0; p.sessionCorrect = ses.sessionCorrect || 0; p.built = true;
+    ui.practice = p; S.practiceLast = key;
+    return true;
+  }
+  function switchPractice(pNew) {
+    persistPractice();
+    var key = practiceKey(pNew);
+    var ses = S.practiceSessions[key];
+    if (ses) {
+      var sameCustom = !pNew.customIds || (Array.isArray(ses.customIds) && ses.customIds.length === pNew.customIds.length && ses.customIds.every(function (id) { return pNew.customIds.indexOf(id) >= 0; }));
+      if (sameCustom && restorePractice(key)) { saveState(); return; }
+    }
+    ui.practice = pNew;
+  }
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', S.settings.theme === 'auto' ? '' : S.settings.theme);
+  }
   var VIEWS = ['home', 'practice', 'xxt', 'exam', 'big', 'wrong', 'data'];
   function hashView() {
     var v = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
     return VIEWS.indexOf(v) >= 0 ? v : 'home';
   }
   ui.view = hashView();
+  if (S.practiceLast) restorePractice(S.practiceLast);
+  applyTheme();
   var examTimer = null;
   var toastTimer = null;
 
@@ -347,11 +396,24 @@
     else if (predShortDone + predEssayDone < PRED_ALL.length) priorityHint = '客观题手感不错，老师预测大题还剩 ' + (PRED_ALL.length - predShortDone - predEssayDone) + ' 道没标记掌握。';
     else priorityHint = '预测大题已全部过了一遍，做一套模考保持手感。';
 
+
+    var continueHtml = '';
+    var sesKeys = Object.keys(S.practiceSessions || {}).filter(function (k) { var x = S.practiceSessions[k]; return x && Array.isArray(x.queue) && x.queue.length && (x.idx || 0) < x.queue.length; })
+      .sort(function (a, b) { return (S.practiceSessions[b].updatedAt || 0) - (S.practiceSessions[a].updatedAt || 0); }).slice(0, 6);
+    if (sesKeys.length) {
+      continueHtml = '<div class="chapter-card card" style="margin-bottom:16px"><div class="mini-title"><h3>继续刷题</h3><span>每个题池单独保存进度，刷新不丢</span></div><div class="quick-grid">' +
+        sesKeys.map(function (k) {
+          var x = S.practiceSessions[k];
+          var label = x.customIds ? (x.customTitle || '专项重练') : ((x.pool === 'xxt' ? '学习通 · ' : '') + (TYPE_META[x.type] ? TYPE_META[x.type].label : x.type) + (x.chapter !== 'all' ? ' · 第' + x.chapter + '章' : '') + (x.order === 'random' ? ' · 随机' : ' · 顺序') + (x.wrongOnly ? ' · 只练错题' : ''));
+          return '<button type="button" class="quick-card" data-action="resume-practice" data-key="' + esc(k) + '"><span class="quick-icon">' + icon('practice') + '</span><span class="quick-text"><strong>' + esc(label) + '</strong><span>第 ' + ((x.idx || 0) + 1) + ' / ' + x.queue.length + ' 题 · 已答 ' + (x.sessionAnswered || 0) + ' 题</span></span><span class="quick-arrow">' + icon('arrow', 'icon-sm') + '</span></button>';
+        }).join('') + '</div></div>';
+    }
+
     return '<div class="view"><section class="hero">' +
       '<div class="hero-watermark" aria-hidden="true">习</div>' +
       '<div class="hero-main"><span class="hero-eyebrow">2025.12 · 第9版第三次更新</span>' +
       '<h1>把厚题库，<br><em>读薄一点。</em></h1>' +
-      '<p class="hero-lead">老师预测的大题先背熟，再用主题库把细节钉牢；学习通里的 667 道题单独收在独立题池。主题库单选 285、多选 285（含 15 道 A–E 五选项）、判断 90，所有进度只保存在你自己的浏览器里。</p>' +
+      '<p class="hero-lead">老师预测的大题先背熟，再用主题库把细节钉牢；学习通里的 667 道题单独收在独立题池。主题库单选 285、多选 285（含 15 道 A–E 五选项）、判断 90，进度保存在本机，登录学习站后自动同步。</p>' +
       '<div class="hero-actions"><button type="button" class="btn btn-light btn-lg" data-go="exam">' + icon('exam', 'icon-sm') + '开始全真模考</button><button type="button" class="btn btn-on-dark btn-lg" data-go="practice">' + icon('practice', 'icon-sm') + '刷主题库</button><button type="button" class="btn btn-on-dark btn-lg" data-go="xxt">' + icon('list', 'icon-sm') + '学习通题库</button><button type="button" class="btn btn-on-dark btn-lg" data-big-jump="pred">' + icon('book', 'icon-sm') + '背老师预测</button></div>' +
       '<div class="hero-meta"><div><strong>' + (SINGLES.length + MULTIS.length + JUDGES.length) + '</strong> 道主题库</div><div><strong>' + XXT_ITEMS.length + '</strong> 道学习通</div><div><strong>' + (SHORTS.length + ESSAYS.length) + '</strong> 道大题</div><div><strong>' + PRED_ALL.length + '</strong> 道老师预测</div></div></div>' +
       '<aside class="exam-panel"><div class="exam-panel-top"><div><span>EXAM PAPER · 满分</span><strong>100</strong></div><em>建议 ' + c.suggestedMinutes + ' 分钟</em></div>' +
@@ -363,7 +425,7 @@
       statCard('target', '累计正确率', st.attempts ? st.accuracy + '<small>%</small>' : '—', st.attempts ? '答对 ' + st.correctAttempts + ' / ' + st.attempts + ' 次' : '做题后开始统计', 'gold') +
       statCard('wrong', '待巩固错题', String(st.wrongOpen), st.resolved ? '已消灭 ' + st.resolved + ' 道' : '答错自动收进错题本', 'green') +
       statCard('book', '大题已掌握', st.mastered + '<small>/ ' + BIG_ITEMS.length + '</small>', '老师预测 ' + (predShortDone + predEssayDone) + ' / ' + PRED_ALL.length + ' 道', 'blue') +
-      '</div>' +
+      '</div>' + continueHtml +
       '<div class="dash-grid"><section>' +
       '<div class="section-head"><div><span class="eyebrow">START HERE</span><h2>今天从哪里开始</h2><p>' + esc(priorityHint) + '</p></div></div>' +
       '<div class="quick-grid">' +
@@ -403,21 +465,23 @@
     }
     p.queue = ids; p.idx = 0; p.selected = []; p.submitted = false; p.correct = false; p.chosen = '';
     p.sessionAnswered = 0; p.sessionCorrect = 0; p.built = true;
+    persistPractice();
   }
   function resetPracticeFilter(type) {
     var p = defaultPractice();
     if (type) p.type = type;
-    ui.practice = p;
+    switchPractice(p);
   }
   function startCustomPractice(ids, title, opts) {
+    if (typeof opts === 'string') opts = { key: opts };
     opts = opts || {};
     var p = defaultPractice();
     var xxtOnly = ids.length > 0 && ids.every(function (id) { return id.indexOf('xxt-') === 0; });
     p.type = opts.type || 'mixed';
     p.pool = opts.pool || (xxtOnly ? 'xxt' : 'main');
     p.study = !!opts.study;
-    p.customIds = ids.slice(); p.customTitle = title || '错题重练'; p.built = false;
-    ui.practice = p; go('practice');
+    p.customIds = ids.slice(); p.customTitle = title || '错题重练'; p.customKey = opts.key || ''; p.built = false;
+    switchPractice(p); go('practice');
   }
   function submitPracticeChoice(q, chosen) {
     var p = ui.practice;
@@ -426,6 +490,7 @@
     p.submitted = true; p.correct = ok; p.chosen = chosen; p.selected = chosen.split('');
     p.sessionAnswered++; if (ok) p.sessionCorrect++;
     recordObjective(q.id, chosen, ok, true);
+    persistPractice();
     var idx = p.idx;
     render();
     if (ok && S.settings.autoNext) {
@@ -438,6 +503,7 @@
     var p = ui.practice;
     if (!p.study && !p.submitted) return;
     p.idx++; p.selected = []; p.submitted = false; p.correct = false; p.chosen = '';
+    persistPractice();
     if (p.idx >= p.queue.length) { render(); scrollTop(); }
     else render();
   }
@@ -484,7 +550,7 @@
         CHAPTERS.map(function (c) { return '<option value="' + c.no + '"' + (String(p.chapter) === String(c.no) ? ' selected' : '') + '>' + esc(c.name) + '（' + c.total + '）</option>'; }).join('') + '</select></span>' +
         '<span class="segmented"><button type="button" class="' + (p.order === 'seq' ? 'active' : '') + '" data-practice-order="seq">顺序</button><button type="button" class="' + (p.order === 'random' ? 'active' : '') + '" data-practice-order="random">随机</button></span>' +
         '<button type="button" class="filter-chip' + (p.wrongOnly ? ' active' : '') + '" data-action="toggle-wrong-only">' + icon('wrong', 'icon-sm') + '只练错题<small>' + wrongCount + '</small></button>' +
-        '<span class="toolbar-right"><button type="button" class="btn btn-soft btn-sm" data-action="shuffle-practice">' + icon('refresh', 'icon-sm') + '重新排题</button></span></div>';
+        '<span class="toolbar-right"><button type="button" class="btn btn-soft btn-sm" data-action="restart-practice">' + icon('refresh', 'icon-sm') + '重新开始本组</button><button type="button" class="btn btn-soft btn-sm" data-action="shuffle-practice">' + icon('refresh', 'icon-sm') + '重新排题</button></span></div>';
       custom = p.customIds ? '<div class="custom-banner"><span><strong>' + esc(p.customTitle || '专项重练') + '</strong>　共 ' + p.queue.length + ' 题' + (p.customIds.length ? '，答对后原错题会自动标记为已消灭。' : '') + '</span><button type="button" class="btn btn-soft btn-sm" data-action="reset-practice-filter">回到常规刷题</button></div>' : '';
     }
     var main = '';
@@ -508,7 +574,7 @@
       var metaBadges = q.xxt
         ? '<span class="badge badge-gold">学习通</span><span class="badge">' + esc(q.chapterShort || '') + '</span><span class="badge">原题号 ' + esc(q.originalNo) + '</span>'
         : '<span class="badge badge-red">' + TYPE_META[q.type].label + '</span><span class="badge">' + esc(chapterShort(q.chapter)) + '</span><span class="badge">原题号 ' + esc(q.originalNo) + '</span>';
-      var card = '<div class="question-card card"><div class="q-topline"><div class="q-meta">' + metaBadges + (q.options && q.options.length === 5 ? '<span class="badge badge-gold">五选项 A–E</span>' : '') + '</div><div style="display:flex;align-items:center;gap:10px"><span class="q-progress-text">第 ' + (p.idx + 1) + ' / ' + p.queue.length + ' 题</span><button type="button" class="icon-btn' + (pr.starred ? ' starred' : '') + '" data-star-id="' + esc(q.id) + '" aria-label="收藏本题" title="收藏本题">' + icon('star', 'icon-sm') + '</button></div></div>' +
+      var card = '<div class="question-card card qcard" data-qid="' + esc(q.id) + '"><div class="q-topline"><div class="q-meta">' + metaBadges + (q.options && q.options.length === 5 ? '<span class="badge badge-gold">五选项 A–E</span>' : '') + '</div><div style="display:flex;align-items:center;gap:10px"><span class="q-progress-text">第 ' + (p.idx + 1) + ' / ' + p.queue.length + ' 题</span><button type="button" class="icon-btn' + (pr.starred ? ' starred' : '') + '" data-star-id="' + esc(q.id) + '" aria-label="收藏本题" title="收藏本题">' + icon('star', 'icon-sm') + '</button></div></div>' +
         '<div class="practice-progress"><i style="width:' + progress + '%"></i></div>' +
         '<h2 class="q-stem">' + esc(q.q) + '</h2><div class="q-hint">' + icon('bulb', 'icon-sm') + hint + '</div>' +
         practiceOptions(q, p) +
@@ -549,8 +615,9 @@
     p.customIds = list;
     p.customTitle = title;
     p.study = opts.mode === 'study';
+    p.customKey = 'xxt:' + title + (p.study ? ':study' : ':quiz');
     p.built = false;
-    ui.practice = p;
+    switchPractice(p);
     go('practice');
   }
   function renderXxt() {
@@ -749,7 +816,7 @@
         var ok = !!chosen && isCorrect(q, chosen);
         if (ok) correct++;
         results[id] = { chosen: chosen, correct: ok };
-        if (chosen) recordObjective(id, chosen, ok, false);
+        recordObjective(id, chosen, ok, false); // 未作答也记入错题本
       });
       breakdown[type] = { correct: correct, total: ids.length, score: correct * points[type], full: ids.length * points[type] };
       objectiveScore += correct * points[type];
@@ -821,7 +888,7 @@
     var wrongHtml = '', rightIds = [];
     allObj.forEach(function (id) { var r = exam.results[id]; if (r && r.correct) rightIds.push(id); else wrongHtml += reviewItemHtml(exam, OBJ_BY_ID[id], true); });
     var rightHtml = rightIds.map(function (id) { return reviewItemHtml(exam, OBJ_BY_ID[id], false); }).join('');
-    var review = '<div class="review-section"><div class="section-head"><div><span class="eyebrow">REVIEW · 逐题回看</span><h2>客观题回看</h2><p>答对 ' + rightIds.length + ' 道，答错或未答 ' + (allObj.length - rightIds.length) + ' 道。错题已按你的实际作答记入错题本。</p></div></div>' +
+    var review = '<div class="review-section"><div class="section-head"><div><span class="eyebrow">REVIEW · 逐题回看</span><h2>客观题回看</h2><p>答对 ' + rightIds.length + ' 道，答错或未答 ' + (allObj.length - rightIds.length) + ' 道。答错和未作答的题都已记入错题本。</p></div></div>' +
       (wrongHtml ? '<div class="review-list">' + wrongHtml + '</div>' : '<div class="audit-note">客观题全对，没有错题或漏答。</div>') +
       (rightHtml ? '<details class="fold"><summary>查看答对的 ' + rightIds.length + ' 道客观题</summary><div class="review-list">' + rightHtml + '</div></details>' : '') + '</div>';
     var actions = '<div class="result-actions"><button type="button" class="btn btn-primary btn-lg" data-action="exam-restart">' + icon('refresh', 'icon-sm') + '再考一套</button><button type="button" class="btn btn-soft" data-big-jump="pred">' + icon('book', 'icon-sm') + '去背预测大题</button><button type="button" class="btn btn-ghost" data-go="home">回首页</button></div>';
@@ -890,7 +957,7 @@
       content = '<div class="flash-answer">' + bigBodyHtml(q) + '</div>';
     }
     var nav = '<div class="flash-nav"><div class="flash-nav-left"><button type="button" class="btn btn-soft btn-sm" data-action="big-prev"' + (ui.big.cardIdx === 0 ? ' disabled' : '') + '>' + icon('arrow', 'icon-sm') + '上一道</button><button type="button" class="btn btn-soft btn-sm" data-action="big-next"' + (ui.big.cardIdx === items.length - 1 ? ' disabled' : '') + '>下一道' + icon('arrow', 'icon-sm') + '</button></div><div class="flash-nav-right">' + (revealed ? '<button type="button" class="btn btn-ghost btn-sm" data-action="big-card-fuzzy">还模糊，过</button><button type="button" class="btn btn-primary btn-sm" data-action="big-card-master" data-id="' + esc(q.id) + '">' + icon('check', 'icon-sm') + '记住了</button>' : '<button type="button" class="btn btn-ghost btn-sm" data-action="big-master" data-id="' + esc(q.id) + '">' + icon('check', 'icon-sm') + '直接标记已掌握</button>') + '</div></div>';
-    return '<div class="flashcard card">' + top + qhtml + content + nav + '</div>';
+    return '<div class="flashcard card qcard" data-qid="' + esc(q.id) + '">' + top + qhtml + content + nav + '</div>';
   }
   function bigResultsHtml() {
     var items = bigList();
@@ -1027,6 +1094,7 @@
       '<details class="fold"><summary>查看排除的 4 道拓展 / 非题目条目</summary><div style="overflow-x:auto"><table class="info-table"><thead><tr><th>题型</th><th>原序号</th><th>处理</th><th>内容</th></tr></thead><tbody>' + excludedHtml + '</tbody></table></div></details>' +
       '<details class="fold"><summary>查看 ' + fixes.length + ' 处文字与格式修订记录</summary><div style="overflow-x:auto"><table class="info-table"><thead><tr><th>题目 ID</th><th>字段</th><th>原文</th><th>修订</th></tr></thead><tbody>' + fixesHtml + '</tbody></table></div><div class="audit-note">只修订明显错字、数字间多余空格、重复标点和原表已注明需改的表述，不改变题目考点与答案字母。</div></details></div>' +
       '<div class="data-card card"><h3>设置与备份</h3><div class="settings-row"><div><strong>答对后自动下一题</strong><span>练习模式答对约 1 秒后自动进入下一题；答错不会跳过，方便看反馈。</span></div><label class="switch"><input type="checkbox" id="autoNextSetting"' + (S.settings.autoNext ? ' checked' : '') + '><span class="slider"></span></label></div>' +
+      '<div class="settings-row"><div><strong>主题</strong><span>跟随系统，或固定浅色 / 深色。</span></div><span class="select-wrap"><select id="themeSetting" aria-label="主题"><option value="auto"' + (S.settings.theme === 'auto' ? ' selected' : '') + '>跟随系统</option><option value="light"' + (S.settings.theme === 'light' ? ' selected' : '') + '>浅色</option><option value="dark"' + (S.settings.theme === 'dark' ? ' selected' : '') + '>深色</option></select></span></div>' +
       '<div class="settings-row"><div><strong>本地保存</strong><span>进度保存在当前浏览器；登录学习站后会同步到账号（同步键 xisixiang-review-v1）。</span></div><span class="badge badge-green">运行中</span></div>' +
       '<div class="settings-actions"><button type="button" class="btn btn-soft" data-action="export-data">' + icon('download', 'icon-sm') + '导出学习数据</button><button type="button" class="btn btn-danger-soft" data-action="reset-data">' + icon('trash', 'icon-sm') + '清空全部进度</button></div></div></section></div></div>';
   }
@@ -1082,7 +1150,7 @@
     var pt = t.closest('[data-practice-type]');
     if (pt) { resetPracticeFilter(pt.getAttribute('data-practice-type')); render(); return; }
     var po = t.closest('[data-practice-order]');
-    if (po) { ui.practice.order = po.getAttribute('data-practice-order'); ui.practice.customIds = null; ui.practice.built = false; render(); return; }
+    if (po) { var pn = Object.assign({}, ui.practice, { order: po.getAttribute('data-practice-order'), customIds: null, customKey: '', built: false }); switchPractice(pn); render(); return; }
     var popt = t.closest('[data-practice-option]');
     if (popt) {
       var pp = ui.practice; if (pp.submitted || pp.study) return;
@@ -1091,7 +1159,7 @@
       if (pqq.type === 'multi') {
         var ix = pp.selected.indexOf(pv);
         if (ix >= 0) pp.selected.splice(ix, 1); else pp.selected.push(pv);
-        render(); return;
+        persistPractice(); render(); return;
       }
       submitPracticeChoice(pqq, pv); return;
     }
@@ -1135,14 +1203,14 @@
     if (!actEl) return;
     var act = actEl.getAttribute('data-action');
     if (act === 'close-modal') { closeModal(); return; }
-    if (act === 'toggle-wrong-only') { var p2 = ui.practice; p2.wrongOnly = !p2.wrongOnly; p2.customIds = null; p2.built = false; render(); return; }
-    if (act === 'shuffle-practice') { ui.practice.customIds = null; ui.practice.built = false; ui.practice.order = 'random'; render(); return; }
+    if (act === 'toggle-wrong-only') { var p2 = Object.assign({}, ui.practice, { wrongOnly: !ui.practice.wrongOnly, customIds: null, customKey: '', built: false }); switchPractice(p2); render(); return; }
+    if (act === 'shuffle-practice') { var ps = Object.assign({}, ui.practice, { customIds: null, customKey: '', order: 'random', built: false }); persistPractice(); delete S.practiceSessions[practiceKey(ps)]; ui.practice = ps; render(); return; }
     if (act === 'reset-practice-filter') { resetPracticeFilter('single'); render(); return; }
     if (act === 'back-to-xxt') { go('xxt'); return; }
     if (act === 'submit-practice') { var p3 = ui.practice; var q3 = ALL_PRACTICE_BY_ID[p3.queue[p3.idx]]; if (q3 && q3.type === 'multi' && p3.selected.length) submitPracticeChoice(q3, p3.selected.slice().sort().join('')); return; }
     if (act === 'next-practice') { nextPractice(); return; }
-    if (act === 'restart-practice') { ui.practice.built = false; render(); scrollTop(); return; }
-    if (act === 'practice-wrong-only') { ui.practice.wrongOnly = true; ui.practice.built = false; ui.practice.idx = 0; render(); scrollTop(); return; }
+    if (act === 'restart-practice') { delete S.practiceSessions[practiceKey(ui.practice)]; ui.practice.built = false; saveState(); render(); scrollTop(); return; }
+    if (act === 'practice-wrong-only') { var pw = Object.assign({}, ui.practice, { wrongOnly: true, customIds: null, customKey: '', built: false }); switchPractice(pw); render(); scrollTop(); return; }
     if (act === 'xxt-start-all') { var xm = actEl.getAttribute('data-mode'); startXxtSession(XXT_ITEMS.map(function (q) { return q.id; }), '学习通 · ' + XXT_ITEMS.length + ' 题' + (xm === 'random' ? '随机' : xm === 'order' ? '顺序' : '背题'), { mode: xm }); return; }
     if (act === 'xxt-start-type') {
       var xt = actEl.getAttribute('data-type'), xmode = actEl.getAttribute('data-mode');
@@ -1188,8 +1256,9 @@
     if (act === 'big-card-fuzzy') { var fq2 = bigList()[ui.big.cardIdx]; if (fq2) bigP(fq2.id).reveals = (bigP(fq2.id).reveals || 0) + 1; saveState(); bigCardAdvance(); return; }
     if (act === 'big-card-master') { var mq = bigList()[ui.big.cardIdx]; if (mq) { var bp = bigP(mq.id); bp.mastered = true; bp.reveals = (bp.reveals || 0) + 1; saveState(); } bigCardAdvance(); return; }
     if (act === 'clear-big-search') { ui.big.search = ''; render(); return; }
-    if (act === 'redo-one') { var oid = actEl.getAttribute('data-id'); if (oid) startCustomPractice([oid], oid.indexOf('xxt-') === 0 ? '重做学习通错题' : '重做错题', { pool: oid.indexOf('xxt-') === 0 ? 'xxt' : 'main' }); return; }
-    if (act === 'redo-wrong-current') { var ids = wrongFiltered().map(function (x) { return x.id; }); if (ids.length) startCustomPractice(ids, ui.wrong.tab === 'open' ? '待巩固错题重练' : ui.wrong.tab === 'resolved' ? '已消灭错题重练' : '收藏题重练', { pool: ui.wrong.pool === 'xxt' ? 'xxt' : 'main' }); return; }
+    if (act === 'resume-practice') { var rk = actEl.getAttribute('data-key'); persistPractice(); if (rk && restorePractice(rk)) { saveState(); go('practice'); } return; }
+    if (act === 'redo-one') { var oid = actEl.getAttribute('data-id'); if (oid) startCustomPractice([oid], oid.indexOf('xxt-') === 0 ? '重做学习通错题' : '重做错题', { pool: oid.indexOf('xxt-') === 0 ? 'xxt' : 'main', key: 'custom:one:' + oid }); return; }
+    if (act === 'redo-wrong-current') { var ids = wrongFiltered().map(function (x) { return x.id; }); if (ids.length) startCustomPractice(ids, ui.wrong.tab === 'open' ? '待巩固错题重练' : ui.wrong.tab === 'resolved' ? '已消灭错题重练' : '收藏题重练', { pool: ui.wrong.pool === 'xxt' ? 'xxt' : 'main', key: 'custom:' + ui.wrong.tab + ':' + ui.wrong.type + ':' + ui.wrong.pool }); return; }
     if (act === 'export-data') {
       try {
         var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
@@ -1199,7 +1268,7 @@
       } catch (err) { toast('导出失败，请换浏览器重试'); return; }
     }
     if (act === 'reset-data') { confirmModal('清空全部学习进度？', '将清除刷题记录、错题本、收藏、大题掌握、模考记录和草稿。题库本身不会删除，此操作不可恢复。', '确认清空', 'btn-danger-soft', 'confirm-reset'); return; }
-    if (act === 'confirm-reset') { closeModal(); S = defaultState(); saveState(); ui.practice = defaultPractice(); ui.exam = { mode: 'setup', setupMode: 'predicted', setupDuration: 120, resultId: null }; ui.big = { tab: 'pred', search: '', mode: 'list', expanded: {}, cardIdx: 0, revealed: false }; ui.wrong = { tab: 'open', type: 'all', pool: 'all' }; render(); toast('学习进度已清空'); return; }
+    if (act === 'confirm-reset') { closeModal(); S = defaultState(); saveState(); ui.practice = defaultPractice(); ui.exam = { mode: 'setup', setupMode: 'predicted', setupDuration: 120, resultId: null }; ui.big = { tab: 'pred', search: '', mode: 'list', expanded: {}, cardIdx: 0, revealed: false }; ui.wrong = { tab: 'open', type: 'all', pool: 'all' }; applyTheme(); render(); toast('学习进度已清空'); return; }
   });
 
   document.addEventListener('input', function (e) {
@@ -1218,8 +1287,9 @@
   });
   document.addEventListener('change', function (e) {
     if (!e.target) return;
-    if (e.target.id === 'chapterFilter') { ui.practice.chapter = e.target.value; ui.practice.customIds = null; ui.practice.built = false; render(); return; }
+    if (e.target.id === 'chapterFilter') { var pc = Object.assign({}, ui.practice, { chapter: e.target.value, customIds: null, customKey: '', built: false }); switchPractice(pc); render(); return; }
     if (e.target.id === 'autoNextToggle') { S.settings.autoNext = !!e.target.checked; saveState(); return; }
+    if (e.target.id === 'themeSetting') { S.settings.theme = e.target.value; saveState(); applyTheme(); toast('主题已切换'); return; }
     if (e.target.id === 'autoNextSetting') { S.settings.autoNext = !!e.target.checked; saveState(); toast(S.settings.autoNext ? '已开启：答对自动下一题' : '已关闭自动下一题'); return; }
     if (e.target.name === 'exam-mode') { ui.exam.setupMode = e.target.value; return; }
     if (e.target.id === 'examDuration') { var v = Number(e.target.value); ui.exam.setupDuration = v; return; }
@@ -1240,7 +1310,7 @@
         if (k.length === 1 && k >= 'A' && k <= 'E') {
           var idx = 'ABCDE'.indexOf(k); if (idx >= q.options.length) return;
           e.preventDefault();
-          var ix = p.selected.indexOf(k); if (ix >= 0) p.selected.splice(ix, 1); else p.selected.push(k); render();
+          var ix = p.selected.indexOf(k); if (ix >= 0) p.selected.splice(ix, 1); else p.selected.push(k); persistPractice(); render();
         } else if (e.key === 'Enter' && p.selected.length) { e.preventDefault(); submitPracticeChoice(q, p.selected.slice().sort().join('')); }
       } else if (q.type === 'judge') {
         if (k === 'A' || k === '1') { e.preventDefault(); submitPracticeChoice(q, '√'); }

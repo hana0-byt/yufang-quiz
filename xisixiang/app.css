@@ -719,3 +719,87 @@ details.fold > div { margin-top: 9px; }
   .app { max-width: none; padding: 0; }
   .card, .big-card, .question-card, .eval-card { box-shadow: none !important; }
 }
+
+/* ---------- 深色模式：跟随系统或手动切换（data-theme） ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171312; --surface: #211b19; --surface-2: #28201d; --surface-warm: #2b211c;
+    --ink: #f3ebe4; --ink-2: #e2d5ca; --ink-3: #c9b8ab; --muted: #a89486; --faint: #7d6f64;
+    --line: #3a2f2a; --line-strong: #4d3f37;
+    --red: #e08a8e; --red-deep: #eda9ac; --red-soft: #3a2022; --red-line: #5c3236;
+    --gold: #d9b078; --gold-deep: #e6c48f; --gold-soft: #33291a; --gold-line: #54432a;
+    --green: #7fc7a5; --green-deep: #9ad6ba; --green-soft: #1d2f27; --green-line: #33503f;
+    --rose: #ef9a9a; --rose-soft: #382021; --rose-line: #5a3232;
+    --blue: #9dbfdd; --blue-soft: #22303d; --chip: #2e2622;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px -30px rgba(0,0,0,.8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171312; --surface: #211b19; --surface-2: #28201d; --surface-warm: #2b211c;
+  --ink: #f3ebe4; --ink-2: #e2d5ca; --ink-3: #c9b8ab; --muted: #a89486; --faint: #7d6f64;
+  --line: #3a2f2a; --line-strong: #4d3f37;
+  --red: #e08a8e; --red-deep: #eda9ac; --red-soft: #3a2022; --red-line: #5c3236;
+  --gold: #d9b078; --gold-deep: #e6c48f; --gold-soft: #33291a; --gold-line: #54432a;
+  --green: #7fc7a5; --green-deep: #9ad6ba; --green-soft: #1d2f27; --green-line: #33503f;
+  --rose: #ef9a9a; --rose-soft: #382021; --rose-line: #5a3232;
+  --blue: #9dbfdd; --blue-soft: #22303d; --chip: #2e2622;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px -30px rgba(0,0,0,.8);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background-image: none; } }
+:root[data-theme="dark"] body { background-image: none; }
+/* 硬编码浅色块在深色下覆盖（选择器与原规则对应） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .topbar, :root:not([data-theme="light"]) .tabbar { background: rgba(27,21,19,.94); }
+  :root:not([data-theme="light"]) .btn-ghost:hover:not(:disabled), :root:not([data-theme="light"]) .btn-soft:hover:not(:disabled),
+  :root:not([data-theme="light"]) .option-btn:hover:not(.locked), :root:not([data-theme="light"]) .big-head:hover,
+  :root:not([data-theme="light"]) .score-btn:hover, :root:not([data-theme="light"]) .pal-btn:hover { background: #2c2320; }
+  :root:not([data-theme="light"]) .option-btn.selected, :root:not([data-theme="light"]) .choice-card:has(input:checked) { background: #352124; }
+  :root:not([data-theme="light"]) .option-letter, :root:not([data-theme="light"]) .pt-num, :root:not([data-theme="light"]) .timer-chip,
+  :root:not([data-theme="light"]) .keyword, :root:not([data-theme="light"]) .pal-btn { background: #2e2622; }
+  :root:not([data-theme="light"]) .feedback.correct { background: linear-gradient(135deg, #1d2f27, #1a2620); }
+  :root:not([data-theme="light"]) .feedback.wrong { background: linear-gradient(135deg, #382021, #2b1a1b); }
+  :root:not([data-theme="light"]) .big-banner { background: #2b211c; }
+  :root:not([data-theme="light"]) .big-body, :root:not([data-theme="light"]) .review-body { background: #241d1a; }
+  :root:not([data-theme="light"]) .reference-answer, :root:not([data-theme="light"]) .eval-box, :root:not([data-theme="light"]) .exam-textarea { background: #1d1715; }
+  :root:not([data-theme="light"]) .chapter-track, :root:not([data-theme="light"]) .type-track, :root:not([data-theme="light"]) .practice-progress { background: #332a26; }
+  :root:not([data-theme="light"]) .pal-btn.answered, :root:not([data-theme="light"]) .palette-legend .answered i { background: #3d322b; border-color: #54443a; }
+  :root:not([data-theme="light"]) .palette-legend i { background: #2e2622; }
+  :root:not([data-theme="light"]) .score-ring { background: conic-gradient(var(--red) calc(var(--p) * 1%), #332a26 0); }
+  :root:not([data-theme="light"]) .timer-chip.warning { color: #f2a3a3; background: #402224; }
+  :root:not([data-theme="light"]) .btn-danger-soft:hover:not(:disabled) { background: #402224; }
+  :root:not([data-theme="light"]) ::selection { background: #54432a; }
+}
+:root[data-theme="dark"] .topbar, :root[data-theme="dark"] .tabbar { background: rgba(27,21,19,.94); }
+:root[data-theme="dark"] .btn-ghost:hover:not(:disabled), :root[data-theme="dark"] .btn-soft:hover:not(:disabled),
+:root[data-theme="dark"] .option-btn:hover:not(.locked), :root[data-theme="dark"] .big-head:hover,
+:root[data-theme="dark"] .score-btn:hover, :root[data-theme="dark"] .pal-btn:hover { background: #2c2320; }
+:root[data-theme="dark"] .option-btn.selected, :root[data-theme="dark"] .choice-card:has(input:checked) { background: #352124; }
+:root[data-theme="dark"] .option-letter, :root[data-theme="dark"] .pt-num, :root[data-theme="dark"] .timer-chip,
+:root[data-theme="dark"] .keyword, :root[data-theme="dark"] .pal-btn { background: #2e2622; }
+:root[data-theme="dark"] .feedback.correct { background: linear-gradient(135deg, #1d2f27, #1a2620); }
+:root[data-theme="dark"] .feedback.wrong { background: linear-gradient(135deg, #382021, #2b1a1b); }
+:root[data-theme="dark"] .big-banner { background: #2b211c; }
+:root[data-theme="dark"] .big-body, :root[data-theme="dark"] .review-body { background: #241d1a; }
+:root[data-theme="dark"] .reference-answer, :root[data-theme="dark"] .eval-box, :root[data-theme="dark"] .exam-textarea { background: #1d1715; }
+:root[data-theme="dark"] .chapter-track, :root[data-theme="dark"] .type-track, :root[data-theme="dark"] .practice-progress { background: #332a26; }
+:root[data-theme="dark"] .pal-btn.answered, :root[data-theme="dark"] .palette-legend .answered i { background: #3d322b; border-color: #54443a; }
+:root[data-theme="dark"] .palette-legend i { background: #2e2622; }
+:root[data-theme="dark"] .score-ring { background: conic-gradient(var(--red) calc(var(--p) * 1%), #332a26 0); }
+:root[data-theme="dark"] .timer-chip.warning { color: #f2a3a3; background: #402224; }
+:root[data-theme="dark"] .btn-danger-soft:hover:not(:disabled) { background: #402224; }
+:root[data-theme="dark"] ::selection { background: #54432a; }
+/* 批注时题目区禁选字/长按菜单（与 annotate.css 配合，笔记输入保持可编辑） */
+.question-card.anno-active, .question-card.anno-active * { user-select: none !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; }
+.question-card.anno-active input, .question-card.anno-active textarea { user-select: text !important; -webkit-user-select: text !important; -webkit-touch-callout: default !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .exam-top { background: rgba(33,27,25,.94); } }
+:root[data-theme="dark"] .exam-top { background: rgba(33,27,25,.94); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-dark { color: #fff8ea; background: #7e1e24; border-color: #7e1e24; }
+  :root:not([data-theme="light"]) .btn-dark:hover:not(:disabled) { background: #8f262c; }
+}
+:root[data-theme="dark"] .btn-dark { color: #fff8ea; background: #7e1e24; border-color: #7e1e24; }
+:root[data-theme="dark"] .btn-dark:hover:not(:disabled) { background: #8f262c; }
+:root[data-theme="dark"] .anno-side { background: rgba(38,34,30,.94); border-color: rgba(255,255,255,.18); }
+:root[data-theme="dark"] .anno-side button { color: #f0e8dc; }
